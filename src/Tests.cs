@@ -8,7 +8,88 @@ using System.Text;
 using System.Threading;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
+using System.Collections.Generic;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Automation;
 namespace Aven {
+partial class Main {
+    static IEnumerable<T> TestControls<T>(DependencyObject root) where T:DependencyObject{
+        if(root is T)yield return (T)root;
+        for(int i=0;i<VisualTreeHelper.GetChildrenCount(root);i++)
+            foreach(var item in TestControls<T>(VisualTreeHelper.GetChild(root,i)))yield return item;
+    }
+    public void TestExclusions(){
+        Data.Check(sim,"Exclusions test needs isolated preview mode");
+        var paths=new[]{@"C:\Demo\Studio.exe",@"C:\Demo\studio.exe",@"C:\Tools\Studio.exe",
+            @"C:\Demo\Studio Audio.exe",@"C:\Demo\Studio Player.exe",@"C:\Demo\Studio Video.exe",
+            @"C:\Demo\Studio Web.exe",@"C:\Demo\Studio Sync.exe",@"C:\Demo\Other.exe"};
+        var original=Data.Json(c);
+        c.Apps.Clear();status=new State{Phase="on",Service=true,Name=c.Strategy,Version=c.Core};
+        Navigate(1);body.Children.Clear();
+        int reads=0;
+        new ExclusionsView(this).Build(()=>{reads++;return paths;});
+        Action layout=()=>{
+            shell.Measure(new Size(1110,800));shell.Arrange(new Rect(0,0,1110,800));shell.UpdateLayout();
+        };
+        Action<Button> click=b=>{
+            Data.Check(b.IsEnabled,"Expected an enabled button");
+            b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));layout();
+        };
+        layout();click(TestControls<Button>(body).Single(b=>b.Content as string=="Из запущенных"));
+        var filter=TestControls<TextBox>(body).Single();
+        var viewport=TestControls<ScrollViewer>(body).Single(s=>s.Content is StackPanel);
+        var results=(StackPanel)viewport.Content;
+        Func<int,int,Button> button=(row,col)=>(Button)((Grid)results.Children[row]).Children[col];
+        Func<Options> saved=()=>Data.Parse<Options>(Data.Read(Data.Config));
+        filter.Text="Studio";filter.CaretIndex=3;layout();
+        Data.Check(results.Children.Count==7,"Distinct paths, case insensitive");
+        var all=TestControls<Button>(body).Single(b=>(b.Content as string??"").StartsWith("Добавить все"));
+        var first=button(0,1);var second=button(1,1);
+        // Verify both the icon and the padding near the right edge hit the dedicated add button.
+        foreach(double x in new[]{3.0,first.ActualWidth/2,first.ActualWidth-3}){
+            var pt=first.TranslatePoint(new Point(x,first.ActualHeight/2),shell);
+            var hit=VisualTreeHelper.HitTest(shell,pt);
+            DependencyObject node=hit==null?null:hit.VisualHit;
+            while(node!=null&&!(node is Button))node=VisualTreeHelper.GetParent(node);
+            Data.Check(node==first,"Plus hit target, x="+x);
+        }
+        click(first);click(second);
+        Data.Check(saved().Apps.Count==2&&!first.IsEnabled&&!second.IsEnabled&&first==button(0,1),"Sequential plus clicks");
+        Data.Check(filter.Text=="Studio"&&filter.CaretIndex==3&&reads==1&&all.Content.ToString().EndsWith("5"),"Filter retained");
+        shell.Measure(new Size(895,625));shell.Arrange(new Rect(0,0,895,625));shell.UpdateLayout();
+        Data.Check(first.ActualWidth==38&&results.ActualWidth<610,"Compact window hit area");
+        var frame=new System.Windows.Media.Imaging.RenderTargetBitmap(895,625,96,96,PixelFormats.Pbgra32);
+        var bg=new DrawingVisual();
+        using(var dc=bg.RenderOpen())dc.DrawRectangle(Background,null,new Rect(0,0,895,625));
+        frame.Render(bg);frame.Render(shell);
+        var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(frame));
+        using(var file=File.Create("exclusions.png"))encoder.Save(file);
+        layout();
+        viewport.ScrollToBottom();layout();
+        var offset=viewport.VerticalOffset;
+        Data.Check(offset>0,"Scroll test requires overflow");
+        click(button(5,0));click(button(6,1));
+        Data.Check(saved().Apps.Count==4&&viewport.VerticalOffset==offset&&filter.Text=="Studio","Row and plus preserve scroll");
+        click(all);
+        var appPaths=saved().Apps;
+        Data.Check(appPaths.Count==7&&!appPaths.Contains(paths.Last())&&appPaths.Contains(paths[0])&&appPaths.Contains(paths[2]),"Filtered batch and duplicate names");
+        Data.Check(prefs.Undo.Settings.Apps.Count==4&&!all.IsEnabled,"Batch is one undo operation");
+        click(TestControls<Button>(body).First(b=>AutomationProperties.GetName(b)=="Убрать из исключений "+appPaths[0]));
+        Data.Check(saved().Apps.Count==6&&first.IsEnabled&&all.IsEnabled&&filter.Text=="Studio","Remove in place");
+        click(first);
+        Data.Check(saved().Apps.Count==7&&!all.IsEnabled,"Re-add without duplicates");
+        filter.Text="  sTuDiO  ";layout();Data.Check(!all.IsEnabled&&results.Children.Count==7,"Case and outer spaces");
+        filter.Text="missing";layout();Data.Check(!(results.Children[0] is Grid)&&all.Visibility==Visibility.Collapsed,"No matches");
+        filter.Text=" ";layout();Data.Check(all.Visibility==Visibility.Collapsed&&results.Children.Count==8,"No unfiltered batch");
+        click(TestControls<Button>(body).Single(b=>b.ToolTip as string=="Закрыть список"));
+        Data.Check(saved().Apps.Count==7&&reads==1,"Close preserves changes without re-reading processes");
+        c=Data.Parse<Options>(original);Save();
+        Console.WriteLine("Exclusions: hit targets, repeated adds, query, scroll, filter, batch, undo and removal OK");
+    }
+}
 class Tests{
     static void UpdateScenario(Options profile){
         using(var original=new ZipArchive(new MemoryStream(Data.Resource("core.zip")),ZipArchiveMode.Read))
@@ -369,6 +450,7 @@ class Tests{
             }
             File.WriteAllBytes("stickers.zip",bytes);
             Console.WriteLine("Stickers PNG + APNG 320x320 OK");
+            new Aven.Main(true).TestExclusions();
             return 0;
         }catch(Exception e){Console.WriteLine(e);return 1;}
     }

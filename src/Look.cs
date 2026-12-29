@@ -55,7 +55,7 @@ partial class Main:Window {
         {"Обновления","M3 10 A9 9 0 0 1 18 5 L21 8 M21 3 V8 H16 M21 14 A9 9 0 0 1 6 19 L3 16 M3 21 V16 H8"},
         {"power","M12 2 V12 M6 5.5 A9 9 0 1 0 18 5.5"},
         {"scan","M10 3 C10 9 8 11 2 11 C8 11 10 13 10 20 C10 13 12 11 18 11 C12 11 10 9 10 3 Z M19 2 V7 M16.5 4.5 H21.5 M19 16 V21 M16.5 18.5 H21.5"},
-        {"add","M4 12 H20 M12 4 V20"},{"close","M5 5 L19 19 M19 5 L5 19"},{"minus","M4 12 H20"},
+        {"add","M4 12 H20 M12 4 V20"},{"check","M4 12 L9 17 L20 6"},{"close","M5 5 L19 19 M19 5 L5 19"},{"minus","M4 12 H20"},
         {"max","M5 5 H19 V19 H5 Z"},{"arrow","M9 5 L16 12 L9 19"},
         {"play","M6 4 L20 12 6 20 Z"},{"stop","M5 5 H19 V19 H5 Z"},
         {"down","M12 2 V15 M7 10 L12 15 17 10 M3 15 V20 H21 V15"}
@@ -72,11 +72,11 @@ partial class Main:Window {
         sym.Margin=new Thickness(0,0,10,0);
         return H(sym,T(label,size,color,true));
     }
-    Button Btn(string label,Action action,string icon="",bool primary=false,bool bare=false) {
+    Button Btn(string label,Action action,string icon="",bool primary=false,bool bare=false,bool animateScale=true) {
         string fg=primary?"#1E1A2A":Fg;
         var b=new Button{Content=Caption(label,icon,fg),VerticalAlignment=VerticalAlignment.Center,Foreground=B(fg)};
         if(primary||bare){b.Background=primary?B(Accent):Brushes.Transparent;b.BorderThickness=new Thickness(0);}
-        if(!sim){
+        if(!sim&&animateScale){
             var scale=new ScaleTransform(1,1);b.RenderTransform=scale;b.RenderTransformOrigin=new Point(.5,.5);
             Action<double> pulse=n=>{
                 if(!prefs.Motion)return;

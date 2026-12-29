@@ -121,8 +121,9 @@ partial class Main:Window {
     }
     bool Confirm(string msg){Reveal();return MessageBox.Show(this,msg,Data.Product,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;}
     void Save(){Data.Save(c);}
-    void Changed(){
+    void Changed(bool showNotice=true){
         Save();dirty=true;
+        if(!showNotice)return;
         Notify(Running||Manager.Installed?"Сохранено. Примените настройки, чтобы обновить работающую конфигурацию.":"Настройки сохранены.");
     }
     void Safe(Action a){try{a();}catch(Exception e){Notify(e.Message,true);}}

@@ -16,9 +16,10 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("AVEN ZAPRET")]
 [assembly: AssemblyDescription("AVEN ZAPRET — управление подключением")]
 [assembly: AssemblyProduct("AVEN ZAPRET")]
-[assembly: AssemblyVersion("1.6.2.0")]
+[assembly: AssemblyVersion("1.6.3.0")]
 namespace Aven {
 public class Options {
+    public const int MaxApps=256;
     public string Strategy="general", TCP="1024-65535", UDP="1024-65535", Discord="", Game="", Domains="", Ignore="", IgnoreIP="";
     public int Games=0, IPSet=0, Youtube=2, Boot=0;
     public bool AutoUpdate=true, Tray=true, Resume=false, Automatic=false;
@@ -42,7 +43,8 @@ public class Options {
             if(!Regex.IsMatch(v,@"^\^?[a-zA-Z0-9_\-\.]{1,253}$"))throw new Exception("Проверьте домен «"+v+"». Укажите только имя без https://.");
         foreach(string v in Data.Lines(IgnoreIP)) if(!Data.IsIP(v))throw new Exception("Проверьте адрес «"+v+"».");
         if(!Regex.IsMatch(Core,@"^2\.\d{1,5}\.\d{1,5}(\.\d{1,5})?$"))throw new Exception("Неподдерживаемая версия ядра.");
-        if(Apps.Count>256||Apps.Any(x=>!Regex.IsMatch(x,@"^[a-zA-Z]:\\[^""\r\n]+\.exe$",RegexOptions.IgnoreCase))) throw new Exception("Выберите локальный файл .exe.");
+        if(Apps.Count>MaxApps)throw new Exception("В списке исключений может быть до "+MaxApps+" приложений.");
+        if(Apps.Any(x=>!Regex.IsMatch(x,@"^[a-zA-Z]:\\[^""\r\n]+\.exe$",RegexOptions.IgnoreCase))) throw new Exception("Выберите локальный файл .exe.");
         if(!string.IsNullOrEmpty(DpiHost)&&!Data.Host(DpiHost)) throw new Exception("Введите домен для теста без https://.");
         if(Targets.Length>64||Targets.Any(x=>!(Data.Host(x)||x.StartsWith("PING:")&&Data.IsIP(x.Substring(5)))))throw new Exception("Проверьте адреса для тестирования.");
     }

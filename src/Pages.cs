@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Controls;
-using Microsoft.Win32;
 
 namespace Aven {
 partial class Main {
@@ -78,45 +77,6 @@ partial class Main {
         Add(Card(Row("При запуске компьютера",c.Boot==2?"Сравнить все стратегии и включить лучшую.":c.Boot==1?"Сразу включить сохранённую стратегию.":"Ожидать включения в приложении.",boot),18,15),14);
         var who=prefs.Profiles.FirstOrDefault(x=>x.Matches(c));
         Add(Split(Btn(who==null?"Мои профили":"Профиль  ·  "+who.Name,()=>Navigate(6),"Профили",false,true),Btn("Исключения  ·  "+c.Apps.Count,()=>Navigate(1),"Исключения",false,true)),10);
-    }
-    void Exclusions(){
-        Intro("Выберите программы, для которых Zapret должен пропускать соединения без изменений.");
-        var file=Btn("Выбрать .exe",()=>{
-            var dlg=new OpenFileDialog{Title="Добавить приложение в исключения",Filter="Приложения Windows (*.exe)|*.exe",Multiselect=true};
-            if(dlg.ShowDialog(this)==true)AddApps(dlg.FileNames);
-        },"add",true);
-        var open=Btn("Из запущенных",()=>{
-            var names=Process.GetProcesses().Select(p=>{try{return OwnerLookup.Image(p.Id);}catch{return null;}finally{p.Dispose();}})
-                .Where(x=>x!=null&&x.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)&&!x.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows)+"\\",StringComparison.OrdinalIgnoreCase))
-                .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x=>Path.GetFileName(x)).ToArray();
-            var items=Stack();var filter=Input("");
-            Action render=()=>{items.Children.Clear();foreach(var path in names.Where(x=>x.IndexOf(filter.Text,StringComparison.OrdinalIgnoreCase)>=0)){
-                string picked=path;var row=Btn("",()=>AddApps(new[]{picked}),"",false,true);
-                row.HorizontalContentAlignment=HorizontalAlignment.Stretch;row.Padding=Pad(8,8);
-                row.Content=Row(Path.GetFileName(path),path,IconShape("add",Accent));items.Children.Add(row);
-            }};
-            filter.TextChanged+=delegate{render();};render();
-            var pane=Card(Stack(Pair(T("Поиск по имени программы",15,Fg,true),Btn("",()=>Navigate(1),"close",false,true)),Below(filter,8),Below(new ScrollViewer{MaxHeight=280,Content=items,VerticalScrollBarVisibility=ScrollBarVisibility.Auto},6)));
-            Navigate(1);body.Children.Insert(2,Below(pane,14));filter.Focus();
-        });
-        open.Margin=new Thickness(10,0,0,0);Add(H(file,open),19);
-        Section("Исключённые приложения  ·  "+c.Apps.Count);
-        if(c.Apps.Count==0)Add(Card(Stack(T("Список пуст",15,Fg,true),Below(T("Здесь появятся приложения, которые вы выберете.",14,Mute),6)),21,25));
-        else {
-            var list=Stack();
-            foreach(string path in c.Apps){
-                string current=path;if(list.Children.Count>0)list.Children.Add(Rule());
-                var remove=Btn("",()=>{Remember();c.Apps.Remove(current);Changed();Navigate(1);},"close",false,true);remove.ToolTip="Убрать из исключений";
-                list.Children.Add(Row(Path.GetFileName(path),(File.Exists(path)?"":"Файл не найден · ")+path,remove));
-            }
-            Add(Card(list));
-        }
-        Add(T("Правило действует по полному пути .exe. Если программа использует отдельный сетевой процесс, добавьте его тоже. При общем порте или неизвестном владельце AVEN оставляет соединение без изменений.",13,Mute),16);
-        ApplyBar();
-    }
-    void AddApps(IEnumerable<string> paths){
-        Remember();var old=c.Apps;c.Apps=c.Apps.Concat(paths).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        try{Changed();}catch{c.Apps=old;throw;}Navigate(1);
     }
     void ApplyBar(){
         if(Running||Manager.Installed)Add(Btn("Применить настройки",()=>Apply(),"Обновления"),15);
@@ -236,7 +196,7 @@ partial class Main {
             Row("Мини-окно","Ctrl + M   ·   поверх других окон. Esc возвращает полный вид.",Btn("Открыть",()=>Compact(true),"mini")),Rule(),
             Row("Проверить связь","Ctrl + R   ·   без перезапуска Zapret",Btn("Проверить",()=>MeasureNow(true),"Мониторинг")))));
         Section("Версия");
-        Add(Card(Stack(Row("AVEN ZAPRET", "Интерфейс 1.6.2   ·   Flowseal "+c.Core+"   ·   Windows x64",Tag(Launch.Elevated?"Администратор":"Обычный режим")),Rule(),
+        Add(Card(Stack(Row("AVEN ZAPRET", "Интерфейс 1.6.3   ·   Flowseal "+c.Core+"   ·   Windows x64",Tag(Launch.Elevated?"Администратор":"Обычный режим")),Rule(),
            T("Крестик сворачивает окно в трей. Чтобы открыть его снова, нажмите на значок AVEN ZAPRET рядом с часами.",14,Mute),
            Below(T("Приложение использует zapret2, WinDivert и сборку Flowseal. Обновления из Releases относятся к сборке Zapret.",13,Mute),10),
            Below(Row("Закрыть приложение","Установленная служба продолжит работу.",Btn("Выйти",Quit)),19))));

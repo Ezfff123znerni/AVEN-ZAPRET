@@ -1,6 +1,6 @@
-# AVEN ZAPRET 1.6.2 для Windows x64
+# AVEN ZAPRET 1.6.3 для Windows x64
 
-[Скачать AVEN-ZAPRET.exe](https://github.com/Ezfff123znerni/AVEN-ZAPRET/releases/download/v1.6.2/AVEN-ZAPRET.exe) · [Все файлы релиза](https://github.com/Ezfff123znerni/AVEN-ZAPRET/releases/tag/v1.6.2)
+[Скачать AVEN-ZAPRET.exe](https://github.com/Ezfff123znerni/AVEN-ZAPRET/releases/download/v1.6.3/AVEN-ZAPRET.exe) · [Все файлы релиза](https://github.com/Ezfff123znerni/AVEN-ZAPRET/releases/tag/v1.6.3)
 
 Для установки достаточно одного EXE. Архивы Source code предназначены для разработки.
 
@@ -14,10 +14,10 @@
 Get-FileHash -LiteralPath '.\AVEN-ZAPRET.exe' -Algorithm SHA256
 ```
 
-SHA-256 файла из релиза 1.6.2
+SHA-256 файла из релиза 1.6.3
 
 ```text
-C2797C1D04038558B70D033D7E528FD59951D4F9913CC7ED2BD0C0C31E42E2D1
+F25CB0AA18370F55999B62CD3CAA16AE3EA00EDC41A971F8302C99253B115DA3
 ```
 
 Если значения расходятся, не запускай файл. Контрольная сумма позволяет проверить совпадение файлов, но сама по себе не подтверждает их безопасность.
