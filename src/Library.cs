@@ -55,7 +55,7 @@ public class Preferences {
     public List<SavedPreset> Profiles=new List<SavedPreset>();
     public List<string> Stars=new List<string>();
     public SavedPreset Undo;
-    public bool Alerts=false, Background=false, Motion=true, Snow=true, Quiet=false;
+    public bool Alerts=false, Background=false, Motion=true, Snow=true, Quiet=false,AppChecks=true;
     public int Interval=60,Hat=1,Hue=0;
     public long ResumeAt=0;
     public string PauseSession="", PetName="Искра";
@@ -93,7 +93,7 @@ public class Round {
     }
     internal static void Push(IEnumerable<Sample> list,bool fast,bool recovery=false){
         var r=new Round{Stamp=DateTime.UtcNow.Ticks,Fast=fast,Recovery=recovery};
-        r.Table=list.OrderByDescending(x=>x.Good).ThenBy(x=>x.Ms).Select(x=>new Score{Name=x.Name,Ok=x.Good,Total=x.Count,Ms=x.Good==0?0:(int)Math.Round(x.Ms)}).ToList();
+        r.Table=Bench.Ranked(list).Select(x=>new Score{Name=x.Name,Ok=x.Good,Total=x.Count,Ms=x.Good==0?0:(int)Math.Round(x.Ms)}).ToList();
         if(r.Table.Count>0)Data.Write(PathName,Data.Json(new[]{r}.Concat(Read()).Take(12).ToList()));
     }
     internal static Round Previous(Package p,string file){
@@ -217,8 +217,7 @@ partial class Main {
         if(fastButton!=null)fastButton.ToolTip="Экспресс-подбор  ·  "+string.Join(", ",PickFast().Select(Package.Label));
         if(star==null)return;
         bool selected=prefs.Stars.Contains(c.Strategy);
-        star.Content=IconShape("star",selected?"#FFCF74":Mute,18);
-        star.Background=selected?B("#483C2A"):B("#282932");
+        FavoriteIcon(star,selected);
         star.ToolTip=(selected?"Убрать из избранного":"Добавить в избранное")+"   ·   "+Package.Label(c.Strategy);
     }
     void RatingPage(){
@@ -242,7 +241,7 @@ partial class Main {
             var v=table.FirstOrDefault(z=>z.Name==n);
             bool favorite=prefs.Stars.Contains(n),connected=Running&&n==status.Name;
             bool available=pack.Strategies.Contains(n);
-            var b=Btn("",()=>Star(current),"",false,true);b.Padding=Pad(6,7);b.Content=IconShape("star",favorite?"#FFD372":Mute,18);
+            var b=Btn("",()=>Star(current),"",false,true);b.Padding=Pad(6,7);FavoriteIcon(b,favorite);
             b.ToolTip=favorite?"Убрать из избранного":"В избранное";
             var order=T(v==null?"–":(table.IndexOf(v)+1).ToString("00"),12,Mute,true);order.Width=24;
             var label=T(Package.Label(n),14,connected?Mint:Fg,true);

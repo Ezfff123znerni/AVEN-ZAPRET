@@ -7,6 +7,11 @@
 /src/*.png
 /src/test-system/
 /src/test-user/
+/src/test-vpn/
+/src/test-release-*/
+**/vpn.dat
+**/vpn-proxy.dat
+**/vpn-ping.dat
 /src/bin/
 /src/obj/
 # Local settings and logs

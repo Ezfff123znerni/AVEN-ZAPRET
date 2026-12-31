@@ -16,7 +16,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("AVEN ZAPRET")]
 [assembly: AssemblyDescription("AVEN ZAPRET — управление подключением")]
 [assembly: AssemblyProduct("AVEN ZAPRET")]
-[assembly: AssemblyVersion("1.6.3.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
 namespace Aven {
 public class Options {
     public const int MaxApps=256;
@@ -58,7 +58,7 @@ public class State {
     public Checkpoint LastCheck;
 }
 class Asset {public string name{get;set;} public string digest{get;set;} public string browser_download_url{get;set;} public long size{get;set;} }
-class Release { public string tag_name{get;set;} public Asset[] assets{get;set;} }
+class Release { public string tag_name{get;set;} public Asset[] assets{get;set;} public bool draft{get;set;} public bool prerelease{get;set;} }
 static class Data {
     public const string Product="AVEN ZAPRET", BaseVersion="2.0.0", ServiceName="AvenZapret", API="https://api.github.com/repos/Flowseal/zapret-discord-youtube/releases/", Raw="https://raw.githubusercontent.com/Flowseal/zapret-discord-youtube/refs/heads/main/.service/";
     public const string BuiltHash="d684dd566ff286a4c4fc5615e06455058859f01e98142e2853468a9509ac3d70";

@@ -54,7 +54,7 @@ static class Launch {
         Data.Write(Path.Combine(Profile,"settings.json"),Data.Json(c));
     }
     static void ReplaceInterface(byte[] buf) {
-        if(!File.Exists(Data.AppPath)){Data.Write(Data.AppPath,buf);return;}
+        if(!File.Exists(Data.AppPath)){Data.Write(Data.AppPath,buf);Manager.RefreshInstalledService();return;}
         var current=File.ReadAllBytes(Data.AppPath);
         if(Data.Hash(buf)==Data.Hash(current))return;
         var state=Data.Current();
@@ -76,12 +76,12 @@ static class Launch {
         try{
             Data.Write(Data.AppPath,buf);
             Data.Check(Data.Hash(File.ReadAllBytes(Data.AppPath))==Data.Hash(buf),"Установленный файл повреждён.");
+            Manager.RefreshInstalledService();
         }catch{
             if(!File.Exists(Data.AppPath)||Data.Hash(File.ReadAllBytes(Data.AppPath))!=Data.Hash(current))Data.Write(Data.AppPath,current);
             if(reopen)task.Run(null);
             throw;
         }
-        // Running service keeps its executable and connection. Configure upgrades it on the next start.
     }
     public static int Setup(string user) {
         Data.Check(Elevated&&user==Sid,"Подтвердите установку с текущей учётной записью администратора.");

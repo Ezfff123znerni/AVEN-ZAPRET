@@ -84,20 +84,22 @@ partial class Main:Window {
                 c.Strategy=status.Name;if(!sim)Save();
             }
         }
-        Layout();Navigate(0);
+        LoadVpn();Layout();Navigate(0);
         if(sim)return;
         var menu=new Forms.ContextMenuStrip();
         menu.Items.Add("Открыть AVEN ZAPRET",null,(o,e)=>Reveal());
         menu.Items.Add("Включить / выключить",null,(o,e)=>Safe(Power));
         TrayExtras(menu);
         menu.Items.Add("Найти лучший обход",null,(o,e)=>Safe(()=>StartTask("scan")));
-        menu.Items.Add("Обновить",null,(o,e)=>UpdateNow(false));
+        menu.Items.Add("Обновления AVEN",null,(o,e)=>Safe(()=>{Reveal();Navigate(4);CheckAppUpdate(true);}));
+        menu.Items.Add("Обновить Flowseal",null,(o,e)=>UpdateNow(false));
         menu.Items.Add(new Forms.ToolStripSeparator());menu.Items.Add("Выйти",null,(o,e)=>Quit());
         using(var m=new MemoryStream(Data.Resource("app.ico")))graphic=new System.Drawing.Icon(m,32,32);
         using(var m=new MemoryStream(Data.Resource("active.ico")))enabledIcon=new System.Drawing.Icon(m,32,32);
         tray=new Forms.NotifyIcon{Icon=Running?enabledIcon:graphic,Text=Data.Product,ContextMenuStrip=menu,Visible=true};
         Motion();WatchProxy();
         tray.MouseClick+=(o,e)=>{if(e.Button==Forms.MouseButtons.Left)Reveal();};
+        tray.BalloonTipClicked+=delegate{if(releaseBalloon){releaseBalloon=false;Safe(()=>{Reveal();Navigate(4);});}};
         Closing+=(o,e)=>{if(!quitting){e.Cancel=true;Hide();}};
         Application.Current.SessionEnding+=(o,e)=>{quitting=true;Shutdown();};
         poll=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(850)};poll.Tick+=(o,e)=>Safe(Pulse);poll.Start();
@@ -108,7 +110,7 @@ partial class Main:Window {
     }
     public void Reveal(){if(mini)Compact(false);Show();if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;Activate();Focus();}
     void Shutdown(){
-        quitting=true;if(poll!=null)poll.Stop();SyncFrames();StopWatchingProxy();
+        quitting=true;if(poll!=null)poll.Stop();SyncFrames();StopWatchingProxy();EndVpn();
         if(enabledIcon!=null)enabledIcon.Dispose();
         if(cancel!=null)cancel.Set();
         FlushHistory();
@@ -133,10 +135,13 @@ partial class Main:Window {
         notice.Text=msg;notice.Foreground=B(error?"#FFB6A9":"#E1DAFF");toast.Visibility=Visibility.Visible;expire=DateTime.Now.AddSeconds(error?14:7);
         if(error&&mascot!=null&&prefs.Motion)mascot.React("think");
         if(prefs.Motion&&WindowShown&&!mini)Appear(toast);
-        if(tray!=null&&(!IsVisible||WindowState==WindowState.Minimized||mini)&&(!prefs.Quiet||error))tray.ShowBalloonTip(5000,Data.Product,msg,error?Forms.ToolTipIcon.Warning:Forms.ToolTipIcon.Info);
+        if(tray!=null&&(!IsVisible||WindowState==WindowState.Minimized||mini)&&(!prefs.Quiet||error)){
+            releaseBalloon=false;tray.ShowBalloonTip(5000,Data.Product,msg,error?Forms.ToolTipIcon.Warning:Forms.ToolTipIcon.Info);
+        }
     }
     void Pulse(){
-        Launch.CheckRequest(Reveal);CheckProxyPopup();
+        Launch.CheckRequest(Reveal);CheckProxyPopup();VpnPulse();
+        if(prefs.AppChecks&&DateTime.UtcNow>=nextAppCheck)CheckAppUpdate(false);
         // Keep the launch request and pause timer responsive, even when the window is hidden.
         if(!WindowShown&&!Paused&&!Scanning&&!busy&&(worker==null||!worker.HasExited)){
             if(DateTime.UtcNow<nextHiddenPoll)return;
@@ -187,7 +192,7 @@ partial class Main:Window {
             warned=new bool[2];
             if(pack.Strategies.Contains(status.Name)&&!dirty&&status.Automatic==c.Automatic){
                 c.Strategy=status.Name;Save();
-                if(strategy!=null){initial=true;strategy.SelectedIndex=StrategyIndex();initial=false;}
+                if(strategy!=null)ShowStrategy();
             }
             activeId=status.Id;
             if(status.Report!="")Notify(status.Report);
@@ -202,10 +207,12 @@ partial class Main:Window {
         if(c.AutoUpdate&&!checking&&DateTime.Now>=nextCheck&&!busy&&!Scanning)UpdateNow(true);
     }
     void Display(){
-        if(heading==null)return;
+        if(refresh==null)return;
         ShowStateIcon();
         if(tray!=null){
             string labelText=Data.Product+"  ·  "+(Running?(status.Automatic?"Авто · "+Package.Label(status.Name):"Включён"):Scanning?"Проверка":Paused?"Пауза":"Выключен");
+            if(VpnOn)labelText="VPN  ·  "+(vpn.Tunnel?"TUN":"Прокси")+"    "+labelText;
+            if(labelText.Length>63)labelText=labelText.Substring(0,62)+"…";
             if(labelText!=trayLabel){tray.Text=labelText;trayLabel=labelText;}
         }
         if(!sim&&!WindowShown)return;
@@ -237,8 +244,8 @@ partial class Main:Window {
         hint.Text=Scanning?status.Message:Paused?"Оставьте AVEN в трее. Запуск в "+new DateTime(prefs.ResumeAt,DateTimeKind.Utc).ToLocalTime().ToString("HH:mm")+".":external?"Нажмите «Перейти в AVEN», чтобы закрыть прежний winws2.exe и включить выбранную стратегию.":pending?(Running?"Сейчас работает "+Package.Label(status.Name)+". Примените изменения для перезапуска.":"Примените изменения, чтобы обновить параметры службы Windows."):Running?"Активна "+Package.Label(status.Name)+"   ·   "+(status.Service?"Служба Windows":"До выхода из AVEN"):"Автоподбор сравнит доступность YouTube и Discord, затем время ответа.";
         if(!Scanning&&!external&&!Paused&&c.Automatic){
             hint.Text=pending?(Running?"Сейчас работает "+Package.Label(status.Name)+". ":"")+"Нажмите «Применить» для автоподбора и проверки связи в фоне.":
-                Running?"Активна "+Package.Label(status.Name)+"   ·   Проверка раз в минуту, включая трей"+(status.AutoNote==""?"":"   ·   "+status.AutoNote):
-                "При включении выберу лучший обход. При повторных сбоях найду замену, даже в трее.";
+                Running?"Активна "+Package.Label(status.Name)+"   ·   Фоновая проверка"+(status.AutoNote==""?"":"   ·   "+status.AutoNote):
+                "Подберу обход и проверю его ещё раз. При сбоях или долгих ответах поищу замену.";
         }
         fastButton.IsEnabled=search.IsEnabled=star.IsEnabled=strategy.IsEnabled=!busy&&!Scanning;
     }

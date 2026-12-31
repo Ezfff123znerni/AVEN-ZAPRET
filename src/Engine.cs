@@ -18,6 +18,9 @@ namespace Aven {
 class Sample {
     public string Name,Details;
     public int Good,Count;
+    public int[] Times;
+    public bool Confirmed;
+    public bool Both{get{return Times!=null&&(Times[0]>=0||Times[1]>=0)&&(Times[2]>=0||Times[3]>=0);}}
     public double Ms;
     public string Summary(){return Package.Label(Name)+"    ·    "+Good+" из "+Count+"    ·    "+(Good>0?Math.Round(Ms)+" мс":"нет ответа");}
 }
@@ -37,6 +40,13 @@ class Bench {
         if(Data.Host(c.DpiHost))return new[]{c.DpiHost};
         return Data.Parse<Site[]>(Data.Utf.GetString(Data.Fetch("https://hyperion-cs.github.io/dpi-checkers/ru/tcp-16-20/suite.v2.json"))).Select(x=>x.host).Where(Data.Host).Distinct().Take(72).ToArray();
     }
+    internal static bool QuickOk(string host,int code,string bytes,string contentType){
+        if(host==Quick[0]||host==Quick[1])return code==204;
+        int count;
+        if(code!=200||!int.TryParse(bytes,out count)||count<=0)return false;
+        var mime=contentType.Split(';')[0].Trim().ToLowerInvariant();
+        return host==Quick[2]&&mime=="application/json"||host==Quick[3]&&mime=="image/png";
+    }
     public static Probe CheckSite(string host,int method,bool dpi,Func<bool> cancel,bool quick=false) {
         var item=new Probe{Text=host+"   "};
         if(cancel())return item;
@@ -46,9 +56,9 @@ class Bench {
             }
             Data.Check(Data.Host(host),"Неверный адрес");
             item.Text+=Labels[method]+"   ";
-            string args="-q --noproxy \"*\" -s --connect-timeout 3 -m "+(dpi?"5":"4")+" -o NUL -w \"%{http_code} %{time_total} %{size_upload} %{size_download}\" "+Variants[method]+(dpi?" --range 0-65535 -X POST --data-binary @-":" -I")+" https://"+host+"/";
+            string args="-q --noproxy \"*\" -s --connect-timeout 3 -m "+(dpi?"5":"4")+" -o NUL -w \"%{http_code} %{time_total} %{size_upload} %{size_download} %{content_type}\" "+Variants[method]+(dpi?" --range 0-65535 -X POST --data-binary @-":quick?" --max-filesize 65536":" -I")+" https://"+host+"/";
             if(quick){
-                if(host=="i.ytimg.com")args+="generate_204";
+                if(host=="www.youtube.com"||host=="i.ytimg.com")args+="generate_204";
                 if(host=="discord.com")args+="api/v10/gateway";
                 if(host=="cdn.discordapp.com")args+="embed/avatars/0.png";
             }
@@ -66,8 +76,10 @@ class Bench {
                 if(s.Length<4||!int.TryParse(s[0],out code)||!double.TryParse(s[1],NumberStyles.Float,CultureInfo.InvariantCulture,out seconds)){item.Text+="нет ответа";return item;}
                 item.Ms=seconds*1000;
                 item.Ok=p.ExitCode==0&&code>=200&&code<500&&code!=451&&code!=407;
-                if(quick||host=="www.youtube.com"||host=="discord.com")item.Ok=item.Ok&&code<400;
+                if(quick)item.Ok=p.ExitCode==0&&QuickOk(host,code,s[3],s.Length>4?s[4]:"");
+                else if(host=="www.youtube.com"||host=="discord.com")item.Ok=item.Ok&&code<400;
                 string status=p.ExitCode!=0?"curl "+p.ExitCode:code.ToString();
+                if(quick&&p.ExitCode==0&&!item.Ok)status+=" (неожиданный ответ)";
                 if(dpi&&p.ExitCode!=0&&s[2]!="0"&&s[3]=="0"&&seconds>=4.9)status="тайм-аут после отправки";
                 item.Text+=status+"   "+Math.Round(item.Ms)+" мс"+(dpi?"   ↑"+s[2]+"  ↓"+s[3]:"");
                 GC.KeepAlive(stderr);
@@ -80,9 +92,14 @@ class Bench {
         var rows=new Probe[jobs.Length];
         Parallel.For(0,jobs.Length,new ParallelOptions{MaxDegreeOfParallelism=8},i=>{rows[i]=CheckSite(jobs[i].h,jobs[i].m,action=="dpi",cancel,action=="scan");});
         var good=rows.Where(x=>x.Ok).ToList();
-        return new Sample{Name=name,Good=good.Count,Count=jobs.Length,Ms=good.Count==0?double.MaxValue:good.Average(x=>x.Ms),Details=string.Join("\r\n",rows.Select(x=>"    "+x.Text))};
+        return new Sample{Name=name,Good=good.Count,Count=jobs.Length,Ms=good.Count==0?double.MaxValue:good.Average(x=>x.Ms),
+            Times=action=="scan"?rows.Select(x=>x.Ok?Math.Max(1,(int)Math.Round(x.Ms)):-1).ToArray():null,
+            Details=string.Join("\r\n",rows.Select(x=>"    "+x.Text))};
     }
-    public static Sample Top(IEnumerable<Sample> samples){return samples.Where(x=>x.Good>0).OrderByDescending(x=>x.Good).ThenBy(x=>x.Ms).FirstOrDefault();}
+    public static IEnumerable<Sample> Ranked(IEnumerable<Sample> samples){
+        return samples.OrderByDescending(x=>x.Confirmed&&x.Both).ThenByDescending(x=>x.Good).ThenBy(x=>x.Ms);
+    }
+    public static Sample Top(IEnumerable<Sample> samples){return Ranked(samples).FirstOrDefault(x=>x.Good>0);}
 }
 partial class Engine:IDisposable {
     Options c;
@@ -126,6 +143,37 @@ partial class Engine:IDisposable {
         if(proc.WaitForExit(680))throw new Exception("Ядро завершило работу. "+Tail(errors.ToString()));
     }
     static string Tail(string s){return s.Length<650?s.Trim():s.Substring(s.Length-650).Trim();}
+    void AwaitNetwork(){
+        Publish("start","Жду подключения к сети…");
+        var clock=Stopwatch.StartNew();
+        while(clock.Elapsed.TotalSeconds<45&&!stopping()){
+            if(Online()){
+                var lookups=new[]{"www.youtube.com","discord.com"}.Select(host=>Task.Run(()=>{
+                    try{return Dns.GetHostAddresses(host).Length>0;}catch{return false;}
+                })).ToArray();
+                while(!stopping()&&clock.Elapsed.TotalSeconds<45){
+                    if(lookups.Any(x=>x.IsCompleted&&x.Result))return;
+                    if(lookups.All(x=>x.IsCompleted))break;
+                    Thread.Sleep(150);
+                }
+            }
+            Thread.Sleep(500);
+        }
+    }
+    Sample MeasureStrategy(string name,string mode,string[] hosts,StringBuilder report,bool validate){
+        try {
+            Start(name,validate);
+            var r=Bench.Run(name,mode,hosts,stopping);
+            if(stopping())return null;
+            if(proc.HasExited)throw new Exception(Tail(errors.ToString()));
+            report.AppendLine(r.Summary()).AppendLine(r.Details).AppendLine();
+            return r;
+        }catch(Exception ex){
+            report.AppendLine(Package.Label(name)+" · "+ex.Message);
+            if(Data.Legacy()&&(proc==null||proc.HasExited))throw;
+            return null;
+        }finally{StopCore();}
+    }
     public void Run(string mode) {
         try{
             bool fast=mode=="fast";
@@ -141,39 +189,44 @@ partial class Engine:IDisposable {
             if(c.Apps.Count>0){owners=new OwnerLookup(c.Apps);owners.Start(bin);}
             if(stopping())return;
             if(mode=="scan"||mode=="test"||mode=="dpi"){
-                if(S.Service&&mode=="scan"){
-                    for(int i=0;i<60&&!stopping()&&!NetworkInterface.GetIsNetworkAvailable();i++)Thread.Sleep(500);
-                    if(!stopping())Thread.Sleep(1800);
-                }
+                if(S.Service&&mode=="scan")AwaitNetwork();
                 var choices=mode=="scan"||c.Subset.Length==0?pkg.Strategies:pkg.Strategies.Intersect(c.Subset).ToArray();
                 if(fast)choices=c.Fast.Intersect(pkg.Strategies).ToArray();
                 var hosts=Bench.Sites(c,mode);
                 Data.Check(hosts.Length>0&&choices.Length>0,"Нет доступных адресов или стратегий для проверки.");
                 var scores=new List<Sample>();var report=new StringBuilder();
-                S.Total=choices.Length;
-                foreach(string s in choices) {
-                    if(stopping())break;
-                    S.Name=s;Publish("scan","Проверяю "+Package.Label(s)+"  ·  "+(S.Done+1)+" из "+S.Total);
-                    try {
-                        Start(s,S.Done==0);
-                        var r=Bench.Run(s,mode,hosts,stopping);
-                        if(stopping())break;
-                        if(proc.HasExited)throw new Exception(Tail(errors.ToString()));
-                        scores.Add(r);report.AppendLine(r.Summary()).AppendLine(r.Details).AppendLine();
-                    }catch(Exception ex){
-                        report.AppendLine(Package.Label(s)+" · "+ex.Message);
-                        if(Data.Legacy()&&(proc==null||proc.HasExited))throw;
-                    }finally{StopCore();}
-                    S.Done++;
-                    Data.Write(Path.Combine(Data.SystemDir,"results.txt"),report.ToString());
+                Sample top;
+                while(true){
+                    S.Total=S.Done+choices.Length;
+                    foreach(string s in choices) {
+                        if(stopping())return;
+                        S.Name=s;Publish("scan","Проверяю "+Package.Label(s)+"  ·  "+(S.Done+1)+" из "+S.Total);
+                        var r=MeasureStrategy(s,mode,hosts,report,S.Done==0);
+                        if(stopping())return;
+                        if(r!=null)scores.Add(r);
+                        S.Done++;
+                        Data.Write(Path.Combine(Data.SystemDir,"results.txt"),report.ToString());
+                    }
+                    if(mode!="scan"){top=Bench.Top(scores);break;}
+                    top=AutoPolicy.Confirm(scores,name=>{
+                        S.Name=name;Publish("scan","Перепроверяю "+Package.Label(name)+"…");
+                        report.AppendLine("Повторная проверка");
+                        return MeasureStrategy(name,mode,hosts,report,false);
+                    },stopping);
+                    if(stopping())return;
+                    if(!fast)break;
+                    choices=AutoPolicy.Remaining(pkg.Strategies,choices,c.Automatic,top);
+                    if(choices.Length==0)break;
+                    fast=false;
+                    report.AppendLine("Расширенный подбор");
                 }
                 if(stopping())return;
-                var top=Bench.Top(scores);
                 if(mode=="scan")try{Round.Push(scores,fast);}catch(IOException){}catch(UnauthorizedAccessException){}
-                string summary=top!=null?"Лучшая по результатам теста — "+top.Summary():"Успешных ответов нет. Сохранена прежняя стратегия.";
+                string summary=top!=null?"Лучшая по результатам теста — "+top.Summary():
+                    mode=="scan"?"Нет подтверждённого обхода для обоих сервисов. Сохранена прежняя стратегия.":"Успешных ответов нет. Сохранена прежняя стратегия.";
                 if(scores.Count==0)summary="Не удалось запустить стратегии. Подробности в результатах.";
                 S.Report=summary;
-                Data.Write(Path.Combine(Data.SystemDir,"results.txt"),DateTime.Now.ToString("dd.MM.yyyy HH:mm")+"    ·    "+summary+"\r\n\r\n"+string.Join("\r\n",scores.OrderByDescending(x=>x.Good).ThenBy(x=>x.Ms).Select(x=>x.Summary()))+"\r\n\r\n"+report);
+                Data.Write(Path.Combine(Data.SystemDir,"results.txt"),DateTime.Now.ToString("dd.MM.yyyy HH:mm")+"    ·    "+summary+"\r\n\r\n"+string.Join("\r\n",Bench.Ranked(scores).Select(x=>x.Summary()))+"\r\n\r\n"+report);
                 if(mode=="scan"&&top!=null)c.Strategy=top.Name;
                 if(mode!="scan"&&!c.Resume || mode=="scan"&&top==null&&!S.Service&&!c.Resume&&!c.Automatic){S.Name="";Publish("off",summary);return;}
             }
@@ -202,20 +255,51 @@ partial class Engine:IDisposable {
 class ZapretService:ServiceBase {
     ManualResetEvent halt=new ManualResetEvent(false);
     Thread job;
-    public ZapretService(){ServiceName=Data.ServiceName;CanStop=true;CanShutdown=true;AutoLog=false;}
+    BootCycle cycle;
+    volatile bool newBoot;
+    public ZapretService(){
+        ServiceName=Data.ServiceName;CanStop=true;CanShutdown=true;AutoLog=false;
+        CanHandlePowerEvent=true;CanHandleSessionChangeEvent=true;
+    }
+    protected override bool OnPowerEvent(PowerBroadcastStatus power){
+        if(cycle!=null&&(power==PowerBroadcastStatus.ResumeAutomatic||power==PowerBroadcastStatus.ResumeSuspend||
+            power==PowerBroadcastStatus.ResumeCritical))cycle.Signal();
+        return true;
+    }
+    protected override void OnSessionChange(SessionChangeDescription change){
+        if(cycle!=null&&change.Reason==SessionChangeReason.SessionLogon)cycle.Signal();
+    }
+    bool Stopping(){
+        if(halt.WaitOne(0)||newBoot)return true;
+        // Only the owning worker reads the journal, never a parallel network probe.
+        if(Thread.CurrentThread==job&&cycle.Poll(DateTime.UtcNow))newBoot=true;
+        return newBoot;
+    }
     protected override void OnStart(string[] args){
         var c=Data.Parse<Options>(Data.Read(Manager.ServiceConfig));c.Validate();
-        string fallback=c.Core;
-        if(args.Length==0)Manager.UsePending(c);
-        string mode=args.Length>0&&new[]{"start","scan","fast","test","dpi"}.Contains(args[0])?args[0]:c.Boot==2?"scan":"start";
+        cycle=new BootCycle(DateTime.UtcNow,BootCycle.LastFastStart);
+        string mode=args.Length>0&&new[]{"start","scan","fast","test","dpi"}.Contains(args[0])?args[0]:BootCycle.Mode(c.Boot);
         job=new Thread(()=>{
             try{
-                try{using(var e=new Engine(c,true,()=>halt.WaitOne(0)))e.Run(mode);}
-                catch{
-                    if(c.Core==fallback||halt.WaitOne(0))throw;
-                    c.Core=fallback;
-                    using(var e=new Engine(c,true,()=>halt.WaitOne(0)))e.Run("start");
-                }
+                bool startup=args.Length==0;
+                do{
+                    newBoot=false;
+                    string fallback=c.Core;
+                    if(startup)Manager.UsePending(c);
+                    try{using(var e=new Engine(c,true,Stopping))e.Run(mode);}
+                    catch{
+                        if(halt.WaitOne(0))break;
+                        if(!newBoot){
+                            if(c.Core==fallback)throw;
+                            c.Core=fallback;
+                            using(var e=new Engine(c,true,Stopping))e.Run(mode);
+                        }
+                    }
+                    if(!newBoot||halt.WaitOne(0))break;
+                    c=Data.Parse<Options>(Data.Read(Manager.ServiceConfig));c.Validate();
+                    if(c.Boot==0)break;
+                    startup=true;mode=BootCycle.Mode(c.Boot);
+                }while(!halt.WaitOne(0));
             }catch{ExitCode=1;}
             if(!halt.WaitOne(0))ThreadPool.QueueUserWorkItem(x=>{try{Stop();}catch{}});
         }){IsBackground=true};job.Start();

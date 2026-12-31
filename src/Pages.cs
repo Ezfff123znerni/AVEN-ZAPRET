@@ -10,14 +10,14 @@ using System.Windows.Controls;
 
 namespace Aven {
 partial class Main {
-    public readonly string[] Pages={"Главная","Исключения","Фильтры","Диагностика","Обновления","Настройки","Профили","Мониторинг","Рейтинг","Огонёк"};
+    public readonly string[] Pages={"Главная","Исключения","Фильтры","Диагностика","Обновления","Настройки","Профили","Мониторинг","Рейтинг","Огонёк","VPN"};
     readonly List<Button> tabs=new List<Button>();
     Grid shell;
     StackPanel body;
     ScrollViewer scroll;
-    TextBlock heading,notice,title,hint,small,updateInfo;
+    TextBlock notice,title,hint,small,updateInfo;
     Button refresh,power,search,apply,pauseButton,fastButton;
-    ComboBox strategy;
+    Button strategy;
     Border toast,statusDot;
     Orbit orbit;
     ProgressBar progress;
@@ -26,7 +26,8 @@ partial class Main {
     public void Navigate(int index){
         if(closeModal!=null)closeModal();
         if(mini)Compact(false);
-        page=index;initial=true;
+        if(vpnScroll!=null){scroll.ScrollChanged-=vpnScroll;vpnScroll=null;}
+        page=index;initial=true;vpnLive=null;pingWidgets.Clear();pingAction=null;afterPings=null;
         proxyInfo=null;proxyInfoButton=null;
         body.Children.Clear();scroll.ScrollToTop();
         title=null;updateInfo=null;power=null;search=null;strategy=null;star=null;fastButton=null;manualCheck=null;logRows=null;chartLabel=null;previewPet=null;orbit=null;
@@ -34,19 +35,20 @@ partial class Main {
             string ink=i==index?Fg:"#B4B4BD";
             var sym=IconShape(Pages[i],i==index?Accent:ink,20);
             sym.Margin=new Thickness(0,0,13,0);tabs[i].Content=H(sym,T(Pages[i],14.5,ink,i==index));
+            if(i==VpnTab&&VpnOn)((StackPanel)tabs[i].Content).Children.Add(new Border{Background=B(Mint),Width=7,Height=7,CornerRadius=new CornerRadius(4),Margin=new Thickness(11,2,0,0)});
             tabs[i].Background=i==index?B("#2B283D"):Brushes.Transparent;
         }
-        heading.Text=Pages[page];
+        System.Windows.Automation.AutomationProperties.SetName(scroll,Pages[page]);
         switch(page){case 0:Home();break;case 1:Exclusions();break;case 2:Filters();break;case 3:Diagnostics();break;case 4:Updates();break;case 5:Settings();break;
-        case 6:ProfilesPage();break;case 7:MonitorPage();break;case 8:RatingPage();break;case 9:PetPage();break;}
-        initial=false;Display();Appear(body);
+        case 6:ProfilesPage();break;case 7:MonitorPage();break;case 8:RatingPage();break;case 9:PetPage();break;case VpnTab:VpnPage();break;}
+        initial=false;RenderAppUpdate();Display();Appear(body);
     }
     int StrategyIndex(){return c.Automatic?0:1+Array.IndexOf(pack.Strategies,c.Strategy);}
     void SelectMode(int index){
         if(index<0||index==StrategyIndex())return;
         Remember();c.Automatic=index==0;
         if(!c.Automatic)c.Strategy=pack.Strategies[index-1];
-        Save();UpdateStar();
+        Save();UpdateStar();ShowStrategy();
         if(!Running&&!sim&&Manager.Installed)dirty=true;
         Display();
     }
@@ -61,9 +63,9 @@ partial class Main {
         hero.MouseLeftButtonDown+=(o,e)=>{var pt=e.GetPosition(hero);if(prefs.Motion&&pt.X>hero.ActualWidth-280){orbit.Burst();mascot.React("star");}};
         progress=new ProgressBar{Maximum=100,Height=3,Background=B("#3F3B4D"),Foreground=B(Accent),BorderThickness=new Thickness(0),Margin=new Thickness(26,0,26,10),VerticalAlignment=VerticalAlignment.Bottom,Visibility=Visibility.Collapsed};
         hero.Children.Add(progress);Add(Card(hero,0,0),0);
-        strategy=Combo(new[]{"Автоматический"}.Concat(pack.Strategies.Select(Package.Label)).ToArray(),StrategyIndex());
-        strategy.ToolTip="Автоматический режим проверяет связь в том числе в трее и подбирает замену после повторных сбоев.";
-        strategy.SelectionChanged+=(sender,e)=>{if(!initial&&sender==strategy)Safe(()=>SelectMode(strategy.SelectedIndex));};
+        strategy=Btn("",ChooseMode,"",false,false,false);
+        strategy.HorizontalContentAlignment=HorizontalAlignment.Stretch;strategy.ToolTip="Выбрать стратегию";
+        strategy.Padding=Pad(12,0);strategy.Height=40;ShowStrategy();
         star=TinyButton("star","Избранное",()=>Star(c.Strategy));star.Height=40;star.Width=40;UpdateStar();
         search=Btn("Найти лучший обход",()=>StartTask("scan"),"scan",true);search.Height=40;search.ToolTip="Сравнить все стратегии по доступности YouTube и Discord, затем по времени ответа";
         fastButton=TinyButton("bolt","Экспресс-подбор  ·  "+string.Join(", ",PickFast().Select(Package.Label)),()=>StartTask("fast"));
@@ -74,7 +76,10 @@ partial class Main {
         Add(Card(parameters,19,15),14);LivePanel(false);
         var boot=Combo(new[]{"Только вручную","Без проверки","Подбирать лучший обход"},c.Boot,225);
         boot.SelectionChanged+=delegate{if(!initial&&boot.SelectedIndex>=0&&boot.SelectedIndex!=c.Boot)ChangeMode(boot.SelectedIndex);};
-        Add(Card(Row("При запуске компьютера",c.Boot==2?"Сравнить все стратегии и включить лучшую.":c.Boot==1?"Сразу включить сохранённую стратегию.":"Ожидать включения в приложении.",boot),18,15),14);
+        var lastFull=rounds.FirstOrDefault(r=>!r.Fast&&!r.Recovery);
+        string fullHint=lastFull==null?"Сравнить все стратегии и включить лучшую.":
+            "Последняя полная проверка   ·   "+new DateTime(lastFull.Stamp,DateTimeKind.Utc).ToLocalTime().ToString("dd.MM   HH:mm");
+        Add(Card(Row("При запуске компьютера",c.Boot==2?fullHint:c.Boot==1?"Сразу включить сохранённую стратегию.":"Ожидать включения в приложении.",boot),18,15),14);
         var who=prefs.Profiles.FirstOrDefault(x=>x.Matches(c));
         Add(Split(Btn(who==null?"Мои профили":"Профиль  ·  "+who.Name,()=>Navigate(6),"Профили",false,true),Btn("Исключения  ·  "+c.Apps.Count,()=>Navigate(1),"Исключения",false,true)),10);
     }
@@ -175,7 +180,8 @@ partial class Main {
         }catch(Exception e){Notify(e.Message,true);}
     }
     void Updates(){
-        Intro("Стабильные выпуски Flowseal загружаются прямо в приложение.");
+        appCard=Card(null);Add(appCard,0);
+        Section("Сборка Flowseal");
         updateInfo=T(lastCheck,13,Mute);
         var update=Btn("Обновить",()=>UpdateNow(false),"Обновления",true);
         Add(Card(Stack(Pair(Stack(T("Zapret  "+c.Core,21,Fg,true),Below(updateInfo,6)),update),Rule(),Row("Автообновление","Проверять при запуске и каждые 6 часов. Новая версия применится при следующем запуске ядра.",Switch(c.AutoUpdate,SetAuto)))),18);
@@ -196,7 +202,7 @@ partial class Main {
             Row("Мини-окно","Ctrl + M   ·   поверх других окон. Esc возвращает полный вид.",Btn("Открыть",()=>Compact(true),"mini")),Rule(),
             Row("Проверить связь","Ctrl + R   ·   без перезапуска Zapret",Btn("Проверить",()=>MeasureNow(true),"Мониторинг")))));
         Section("Версия");
-        Add(Card(Stack(Row("AVEN ZAPRET", "Интерфейс 1.6.3   ·   Flowseal "+c.Core+"   ·   Windows x64",Tag(Launch.Elevated?"Администратор":"Обычный режим")),Rule(),
+        Add(Card(Stack(Row("AVEN ZAPRET", "Интерфейс "+AppRelease.Display(AppRelease.Installed)+"   ·   Flowseal "+c.Core+"   ·   Windows x64",Tag(Launch.Elevated?"Администратор":"Обычный режим")),Rule(),
            T("Крестик сворачивает окно в трей. Чтобы открыть его снова, нажмите на значок AVEN ZAPRET рядом с часами.",14,Mute),
            Below(T("Приложение использует zapret2, WinDivert и сборку Flowseal. Обновления из Releases относятся к сборке Zapret.",13,Mute),10),
            Below(Row("Закрыть приложение","Установленная служба продолжит работу.",Btn("Выйти",Quit)),19))));

@@ -44,11 +44,17 @@ partial class Main:Window {
         {"expand","M4 10 V4 H10 M14 4 H20 V10 M4 14 V20 H10 M14 20 H20 V14"},
         {"save","M12 3 V15 M7 10 L12 15 L17 10 M4 15 V20 H20 V15"},
         {"copy","M8 8 H20 V21 H8 Z M4 16 H3 V3 H15 V4"},
+        {"edit","M3 21 L4 16 L16.5 3.5 Q18 2 19.5 3.5 L20.5 4.5 Q22 6 20.5 7.5 L8 20 Z M14.5 5.5 L18.5 9.5"},
+        {"help","M2 12 A10 10 0 1 1 22 12 A10 10 0 1 1 2 12 M9 9 A3 3 0 1 1 13 12 Q12 12 12 14 M12 17 V17.2"},
         {"video","M5 5 H19 Q22 5 22 8 V16 Q22 19 19 19 H5 Q2 19 2 16 V8 Q2 5 5 5 M10 9 L15 12 10 15 Z"},
         {"voice","M4 11 V13 M8 7 V17 M12 3 V21 M16 6 V18 M20 10 V14"},
         {"command","M9 9 H15 V6 A3 3 0 1 1 18 9 H15 V15 H18 A3 3 0 1 1 15 18 V15 H9 V18 A3 3 0 1 1 6 15 H9 V9 H6 A3 3 0 1 1 9 6 Z"},
         {"Главная","M3 10 L12 2.8 21 10 V19 Q21 21 19 21 H15 V14 H9 V21 H5 Q3 21 3 19 Z"},
         {"Исключения","M12 2 L20 5 V11 Q20 18 12 22 Q4 18 4 11 V5 Z M9 12 H15"},
+        {"VPN","M7 10 V7 A5 5 0 0 1 17 7 V10 M6 10 H18 Q20 10 20 12 V20 Q20 22 18 22 H6 Q4 22 4 20 V12 Q4 10 6 10 M12 14 V18"},
+        {"server","M3 4 H21 V10 H3 Z M3 14 H21 V20 H3 Z M7 7 H8 M7 17 H8"},
+        {"network","M3 4 H21 V16 H3 Z M12 16 V21 M8 21 H16"},
+        {"external","M13 4 H20 V11 M20 4 L10 14 M10 5 H4 V20 H19 V14"},
         {"Фильтры","M3 6 H8 M12 6 H21 M3 12 H14 M18 12 H21 M3 18 H6 M10 18 H21 M8 6 A2 2 0 1 1 12 6 A2 2 0 1 1 8 6 M14 12 A2 2 0 1 1 18 12 A2 2 0 1 1 14 12 M6 18 A2 2 0 1 1 10 18 A2 2 0 1 1 6 18"},
         {"Диагностика","M2 12 H7 L10 3 L14 21 L17 12 H22"},
         {"Настройки","M9 4 L10 2 H14 L15 4 17 5 19 5 21 8 20 10 20 14 21 16 19 19 16 19 15 20 14 22 10 22 9 20 7 19 5 19 3 16 4 14 4 10 3 8 5 5 7 5 Z M8.7 12 A3.3 3.3 0 1 1 15.3 12 A3.3 3.3 0 1 1 8.7 12"},
@@ -58,12 +64,24 @@ partial class Main:Window {
         {"add","M4 12 H20 M12 4 V20"},{"check","M4 12 L9 17 L20 6"},{"close","M5 5 L19 19 M19 5 L5 19"},{"minus","M4 12 H20"},
         {"max","M5 5 H19 V19 H5 Z"},{"arrow","M9 5 L16 12 L9 19"},
         {"play","M6 4 L20 12 6 20 Z"},{"stop","M5 5 H19 V19 H5 Z"},
+        {"countryList","M5 9 L12 16 L19 9"},
+        {"tiles","M4 4 H10 V10 H4 Z M14 4 H20 V10 H14 Z M4 14 H10 V20 H4 Z M14 14 H20 V20 H14 Z"},
+        {"magnify","M17 10 A7 7 0 1 1 3 10 A7 7 0 1 1 17 10 M15 15 L21 21"},
         {"down","M12 2 V15 M7 10 L12 15 17 10 M3 15 V20 H21 V15"}
     };
-    static FrameworkElement IconShape(string key,string color,double side=19){
+    static FrameworkElement IconShape(string key,string color,double side=19,bool filled=false){
         var p=new System.Windows.Shapes.Path{Data=Geometry.Parse(Paths[key]),Stroke=B(color),StrokeThickness=1.8,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round};
+        if(filled){p.Fill=p.Stroke;p.Stroke=null;}
         var c=new Canvas{Width=24,Height=24};c.Children.Add(p);
         return new Viewbox{Child=c,Width=side,Height=side,VerticalAlignment=VerticalAlignment.Center};
+    }
+    FrameworkElement FavoriteIcon(Button button,bool selected){
+        button.Template=(ControlTemplate)Resources["FavoriteButton"];
+        button.Background=Brushes.Transparent;
+        var icon=IconShape("star",selected?"#FFD34F":Mute,selected?21:19,selected);
+        icon.IsHitTestVisible=false;
+        button.Content=icon;
+        return icon;
     }
     static object Caption(string label,string icon,string color,double size=14){
         if(icon=="")return label;
@@ -116,6 +134,25 @@ partial class Main:Window {
     static ImageSource Logo(bool on=false){
         using(var m=new MemoryStream(Data.Resource(on?"active.ico":"app.ico"))){var icon=new IconBitmapDecoder(m,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);return icon.Frames.OrderByDescending(x=>x.Width).First();}
     }
+    static FrameworkElement Wordmark(){
+        // Draw both halves on the same baseline, without depending on installed font weights.
+        var face=new Canvas{Width=164.5,Height=16,Background=Brushes.Transparent};
+        Action<string,string> letters=(path,tone)=>face.Children.Add(new System.Windows.Shapes.Path{
+            Data=Geometry.Parse(path),Fill=B(tone),IsHitTestVisible=false});
+        letters("M0 16 L6.3 0 H11 L17.3 16 H12.6 L11.6 13 H5.4 L4.3 16 Z M6.6 9.6 H10.4 L8.5 4.4 Z "+
+            "M14.4 0 H19.2 L23 11.1 L26.9 0 H31.5 L25.2 16 H20.7 Z "+
+            "M33 0 H45.6 V3.6 H37.3 V6.3 H44.7 V9.6 H37.3 V12.4 H45.7 V16 H33 Z "+
+            "M48 16 V0 H52 L58.7 8.9 V0 H63 V16 H59.2 L52.3 6.9 V16 Z",Accent);
+        letters("M71 0 H85 V3.2 L76.8 12.3 H85 V16 H70.8 V12.8 L79 3.7 H71 Z "+
+            "M86 16 L92.3 0 H97 L103.3 16 H98.6 L97.6 13 H91.4 L90.3 16 Z M92.6 9.6 H96.4 L94.5 4.4 Z "+
+            "M105 16 V0 H112 Q118.5 0 118.5 5.7 Q118.5 11.6 111.8 11.6 H109.4 V16 Z M109.4 3.6 V8 H111.9 Q114.2 8 114.2 5.8 Q114.2 3.6 111.9 3.6 Z "+
+            "M120.5 16 V0 H127.9 Q134 0 134 5.4 Q134 9 130.7 10.4 L134.8 16 H129.7 L126.2 11 H124.8 V16 Z M124.8 3.6 V7.5 H127.7 Q129.7 7.5 129.7 5.5 Q129.7 3.6 127.7 3.6 Z",Fg);
+        letters("M136.5 0 H149 V3.6 H140.8 V6.3 H148 V9.6 H140.8 V12.4 H149 V16 H136.5 Z "+
+            "M150.5 0 H164.5 V3.9 H159.7 V16 H155.3 V3.9 H150.5 Z",Fg);
+        var mark=new Viewbox{Child=face,Width=153,Height=18,HorizontalAlignment=HorizontalAlignment.Center};
+        System.Windows.Automation.AutomationProperties.SetName(mark,Data.Product);
+        return mark;
+    }
     void Layout(){
         Title=Data.Product;MinWidth=895;MinHeight=625;Width=Math.Min(1110,SystemParameters.WorkArea.Width-36);Height=Math.Min(800,SystemParameters.WorkArea.Height-30);
         Foreground=B(Fg);Background=B("#14151D");FontFamily=new FontFamily("Segoe UI");FontSize=14;Icon=Logo();
@@ -126,8 +163,8 @@ partial class Main:Window {
         WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new Thickness(6),GlassFrameThickness=new Thickness(1),CornerRadius=new CornerRadius(14),UseAeroCaptionButtons=false});
         var left=new DockPanel{Background=B("#101118"),LastChildFill=true};
         mascot=new Flame{Width=146,Height=113,HorizontalAlignment=HorizontalAlignment.Center,Cursor=Cursors.Hand};LinkPet(mascot);
-        var word=T("AVEN ZAPRET",16,Fg,true);word.HorizontalAlignment=HorizontalAlignment.Center;
-        var brand=Stack(mascot,Below(word,2));brand.Margin=new Thickness(0,10,0,18);DockPanel.SetDock(brand,Dock.Top);
+        var word=Wordmark();
+        var brand=Stack(mascot,Below(word,6));brand.Margin=new Thickness(0,10,0,19);DockPanel.SetDock(brand,Dock.Top);
         word.MouseLeftButtonDown+=(o,e)=>DragMove();left.Children.Add(brand);
         var bot=Stack();bot.Margin=new Thickness(13,0,13,22);DockPanel.SetDock(bot,Dock.Bottom);left.Children.Add(bot);
         var nav=Stack();nav.Margin=new Thickness(13,0,4,0);left.Children.Add(new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Visible,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
@@ -135,22 +172,24 @@ partial class Main:Window {
             int idx=i;var b=Btn("",()=>Navigate(idx),"",false,true);b.Height=41;b.Margin=Gap(3);b.Padding=Pad(13,0);b.HorizontalContentAlignment=HorizontalAlignment.Left;
             tabs.Add(b);
         }
-        foreach(int i in new[]{0,6,7,8,1,2,3})nav.Children.Add(tabs[i]);
+        foreach(int i in new[]{0,VpnTab,6,7,8,1,2,3})nav.Children.Add(tabs[i]);
         foreach(int i in new[]{9,4,5})bot.Children.Add(tabs[i]);
         var right=new DockPanel();
-        var bar=new Grid{Height=40,Background=Brushes.Transparent};
+        var bar=new Grid{Height=56,Background=Brushes.Transparent};
         bar.MouseLeftButtonDown+=(o,e)=>{if(e.ClickCount==2)Maximize();else if(e.LeftButton==MouseButtonState.Pressed)DragMove();};
-        var commands=H();commands.HorizontalAlignment=HorizontalAlignment.Right;commands.Margin=new Thickness(0,3,8,0);
+        refresh=Btn("Обновить",()=>{CheckAppUpdate(true);UpdateNow(false);},"Обновления",false,true);refresh.Padding=Pad(10,8);
+        refresh.ToolTip="Проверить версию AVEN и обновить сборку Flowseal";
+        var palette=Btn("Ctrl + K",Commands,"command",false,true);palette.ToolTip="Быстрые команды";palette.Padding=Pad(10,8);
+        var compact=TinyButton("mini","Мини-окно  ·  Ctrl + M",()=>Compact(true));
+        var commands=H(palette,compact,refresh,new Border{Height=18,Width=1,Background=B(Line),Margin=Pad(11,0)});
+        commands.HorizontalAlignment=HorizontalAlignment.Right;commands.Margin=new Thickness(0,0,8,0);
         foreach(var name in new[]{"minus","max","close"}){
             string key=name;var cmd=Btn("",()=>{if(key=="minus")WindowState=WindowState.Minimized;else if(key=="max")Maximize();else Close();},key,false,true);
             cmd.Padding=Pad(11,7);cmd.ToolTip=key=="minus"?"Свернуть":key=="max"?"Развернуть":"Свернуть в трей";commands.Children.Add(cmd);
         }
         bar.Children.Add(commands);DockPanel.SetDock(bar,Dock.Top);right.Children.Add(bar);
-        heading=T("",27,Fg,true);
-        refresh=Btn("Обновить",()=>UpdateNow(false),"Обновления",false,true);refresh.Padding=Pad(12,9);
-        var palette=Btn("Ctrl + K",Commands,"command",false,true);palette.ToolTip="Быстрые команды";palette.Padding=Pad(10,9);
-        var compact=TinyButton("mini","Мини-окно  ·  Ctrl + M",()=>Compact(true));
-        var head=Pair(heading,H(palette,compact,new Border{Height=18,Width=1,Background=B(Line),Margin=Pad(7,0)},refresh));head.Margin=new Thickness(32,0,23,15);DockPanel.SetDock(head,Dock.Top);right.Children.Add(head);
+        appBanner=Card(null,16,12);appBanner.Visibility=Visibility.Collapsed;appBanner.Background=B("#28253B");appBanner.BorderBrush=B("#51466F");
+        appBanner.Margin=new Thickness(32,0,41,12);DockPanel.SetDock(appBanner,Dock.Top);right.Children.Add(appBanner);
         proxyBanner=BuildProxyBanner(false);proxyBanner.Visibility=Visibility.Collapsed;
         proxyBanner.Margin=new Thickness(32,0,41,14);DockPanel.SetDock(proxyBanner,Dock.Top);right.Children.Add(proxyBanner);
         notice=T("",13,Fg,true);var closer=Btn("",()=>toast.Visibility=Visibility.Collapsed,"close",false,true);closer.Padding=Pad(4,3);

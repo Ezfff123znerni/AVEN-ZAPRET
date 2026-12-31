@@ -37,8 +37,9 @@ static class ProxyAction {
     }
 }
 
-// Read only the manual switch. Never capture the server address, credentials or bypass list.
+// The watcher treats the endpoint managed by this AVEN session separately.
 sealed class WindowsProxy:IManualProxy {
+    internal static volatile string VpnEndpoint;
     public const string Settings=@"Software\Microsoft\Windows\CurrentVersion\Internet Settings";
     const string MachinePolicy=@"HKEY_LOCAL_MACHINE\Software\Policies\Microsoft\Windows\CurrentVersion\Internet Settings";
     const string Locked=@"\Software\Policies\Microsoft\Internet Explorer\Control Panel";
@@ -52,7 +53,15 @@ sealed class WindowsProxy:IManualProxy {
     internal static bool? ReadSwitch(RegistryKey key){
         if(key==null)return null;
         object raw=key.GetValue("ProxyEnable",0);
+        var ours=VpnEndpoint;
+        if(ours!=null&&String.Equals(key.GetValue("ProxyServer","") as string,ours,StringComparison.OrdinalIgnoreCase))return false;
         return raw is int?(bool?)((int)raw!=0):null;
+    }
+    internal static string Endpoint(){
+        using(var key=OpenKey()){
+            if(key==null)throw new InvalidOperationException();
+            return (string)key.GetValue("ProxyServer","",RegistryValueOptions.DoNotExpandEnvironmentNames);
+        }
     }
     public bool? Enabled(){
         try{using(var key=OpenKey())return ReadSwitch(key);}catch{return null;}
@@ -91,6 +100,19 @@ sealed class WindowsProxy:IManualProxy {
         Access(FlagsOption,value);
         Changed(IntPtr.Zero,ProxyChanged,IntPtr.Zero,0);
         Changed(IntPtr.Zero,Refresh,IntPtr.Zero,0);
+    }
+    internal static void ApplyEndpoint(string address,int flags){
+        int size=Marshal.SizeOf(typeof(OptionsList)),stride=Marshal.SizeOf(typeof(Option));
+        var list=new OptionsList{Size=size,Count=2,Items=Marshal.AllocHGlobal(2*stride)};
+        var text=IntPtr.Zero;
+        try{
+            text=Marshal.StringToHGlobalUni(address);
+            Marshal.StructureToPtr(new Option{Id=2,Value=text.ToInt64()},list.Items,false);
+            Marshal.StructureToPtr(new Option{Id=FlagsOption,Value=flags},IntPtr.Add(list.Items,stride),false);
+            if(!Set(IntPtr.Zero,PerConnection,ref list,size))throw new Win32Exception(Marshal.GetLastWin32Error());
+            Changed(IntPtr.Zero,ProxyChanged,IntPtr.Zero,0);
+            Changed(IntPtr.Zero,Refresh,IntPtr.Zero,0);
+        }finally{Marshal.FreeHGlobal(text);Marshal.FreeHGlobal(list.Items);}
     }
 }
 

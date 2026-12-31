@@ -90,10 +90,43 @@ static class Manager {
             Data.Write(Path.Combine(Data.SystemDir,"ipset.txt"),ip);
         }
     }
+    static void CheckServicePath(){
+        var path=Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\"+Data.ServiceName,"ImagePath","") as string;
+        Data.Check(string.Equals(path,Data.Quote(Data.Installed)+" --service",StringComparison.OrdinalIgnoreCase),"Имя службы занято другой программой.");
+    }
+    // Upgrade the worker too. Otherwise Fast Startup can keep the previous version
+    // in memory indefinitely, even across several interface updates.
+    public static void RefreshInstalledService(){
+        if(!Installed||!File.Exists(Data.Installed)||!File.Exists(ServiceConfig))return;
+        CheckServicePath();
+        var previous=File.ReadAllBytes(Data.Installed);
+        var current=File.ReadAllBytes(Data.AppPath);
+        if(Data.Hash(previous)==Data.Hash(current))return;
+        using(var sc=new ServiceController(Data.ServiceName)){
+            bool running=sc.Status==ServiceControllerStatus.Running;
+            var state=Data.Current();
+            Data.Check(running?state.Service&&state.Phase=="on":sc.Status==ServiceControllerStatus.Stopped,
+                "Дождитесь завершения операции службы и повторите обновление.");
+            var config=Data.Parse<Options>(Data.Read(ServiceConfig));config.Validate();
+            string mode=BootCycle.UpgradeMode(config.Boot,state.ConnectedAt,BootCycle.LastFastStart());
+            if(running)StopService(Data.ServiceName);
+            try{
+                Data.Write(Data.Installed,current);
+                if(running)sc.Start(new[]{mode});
+            }catch{
+                sc.Refresh();
+                if(sc.Status==ServiceControllerStatus.Stopped){
+                    if(!File.Exists(Data.Installed)||Data.Hash(File.ReadAllBytes(Data.Installed))!=Data.Hash(previous))
+                        Data.Write(Data.Installed,previous);
+                    if(running)sc.Start(new[]{"start"});
+                }
+                throw;
+            }
+        }
+    }
     static void Configure(Options c,bool launch,string mode) {
         if(Installed) {
-            var path=Registry.GetValue(@"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\"+Data.ServiceName,"ImagePath","") as string;
-            Data.Check(string.Equals(path,Data.Quote(Data.Installed)+" --service",StringComparison.OrdinalIgnoreCase),"Имя службы занято другой программой.");
+            CheckServicePath();
             StopService(Data.ServiceName);
         }
         byte[] exe=File.ReadAllBytes(Data.FileName);
@@ -217,7 +250,7 @@ static class Manager {
         row("Файл драйвера",File.Exists(Path.Combine(Data.RunDir,@"bin\WinDivert64.sys"))?"распакован":"встроен в AVEN");
         var st=Data.Current();row("Исключено соединений",st.Skipped.ToString());row("Владелец порта не определён",st.Unknown.ToString());
         var proxy=new WindowsProxy().Enabled();
-        row("Ручной прокси Windows",proxy==true?"включён":proxy==false?"выключен":"состояние неизвестно");
+        row("Ручной прокси Windows",proxy==true?"включён":WindowsProxy.VpnEndpoint!=null?"VPN AVEN":proxy==false?"выключен":"состояние неизвестно");
         row("AdGuard",Process.GetProcessesByName("AdguardSvc").Length==0?"не обнаружен":"возможен конфликт");
         var names=ServiceController.GetServices().Where(x=>Regex.IsMatch(x.ServiceName+" "+x.DisplayName,@"Killer|Intel.*Connectivity.*Network|TracSrvWrapper|EPWD|SmartByte|VPN|HappService|GoodbyeDPI|discordfix_zapret|winws[12]",RegexOptions.IgnoreCase)).Select(x=>x.ServiceName).Distinct().ToArray();
         row("VPN и возможные конфликты",names.Length==0?"не обнаружены":string.Join(", ",names));

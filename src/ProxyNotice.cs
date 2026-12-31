@@ -56,7 +56,7 @@ partial class Main {
             b.Content=proxyWorking?"Отключаю…":ProxyButton;
         }
         if(proxyInfo!=null){
-            proxyInfo.Text=enabled?"Включён. Может мешать работе Zapret.":proxyOn==false?"Выключен":"Не удалось определить состояние.";
+            proxyInfo.Text=enabled?"Включён. Может мешать работе Zapret.":WindowsProxy.VpnEndpoint!=null?"Используется VPN в AVEN":proxyOn==false?"Выключен":"Не удалось определить состояние.";
             proxyInfo.Foreground=B(enabled?Amber:proxyOn==false?Mint:Mute);
         }
     }

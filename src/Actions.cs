@@ -54,6 +54,9 @@ partial class Main {
         Popup("Поставить на паузу",Durations.Select(n=>new Command("На "+n+" мин","pause",()=>PauseFor(n))).ToList(),false);
     }
     void TrayExtras(Forms.ContextMenuStrip menu){
+        menu.Items.Add("Открыть VPN",null,(o,e)=>Safe(()=>{Reveal();Navigate(VpnTab);}));
+        var vpnStop=menu.Items.Add("Отключить VPN",null,(o,e)=>Safe(PowerVpn));
+        menu.Opening+=delegate{vpnStop.Visible=VpnOn||vpnWork!=null;vpnStop.Text=vpnWork==null?"Отключить VPN":"Отменить действие VPN";};
         menu.Items.Add("Открыть мини-окно",null,(o,e)=>Safe(()=>Compact(true)));
         menu.Items.Add("Проверить Discord и YouTube",null,(o,e)=>MeasureNow(true));
         proxyMenu=new Forms.ToolStripMenuItem("Отключить прокси Windows"){Visible=false};
@@ -77,12 +80,18 @@ partial class Main {
     }
 
     class Command {
-        public string Name,Icon;
+        public string Name,Icon,FlagCode;
         public Action Run;
         public Command(string title,string icon,Action run){Name=title;Icon=icon;Run=run;}
     }
     Grid modal;
     Action closeModal;
+    void ShowOverlay(Border box){
+        modal=new Grid{Background=B("#AC080910")};Grid.SetColumnSpan(modal,3);modal.Children.Add(box);shell.Children.Add(modal);
+        modal.MouseLeftButtonDown+=(o,e)=>{if(e.OriginalSource==modal)closeModal();};
+        var last=Keyboard.FocusedElement;
+        closeModal=()=>{shell.Children.Remove(modal);modal=null;closeModal=null;if(last!=null)Keyboard.Focus(last);};
+    }
     void Popup(string label,List<Command> entries,bool searchBox){
         if(mini)Compact(false);
         if(closeModal!=null)closeModal();
@@ -90,14 +99,12 @@ partial class Main {
         var list=Stack();
         var filter=Input("");filter.Visibility=searchBox?Visibility.Visible:Visibility.Collapsed;
         filter.Tag="Команда, профиль или стратегия";filter.ToolTip="Введите название команды или профиля";
+        if(entries.Any(item=>item.FlagCode!=null))filter.Tag=filter.ToolTip="Название страны";
         var pane=Stack(Pair(T(label,19,Fg,true),Btn("",()=>closeModal(),"close",false,true)),Below(filter,searchBox?10:0));
         var viewport=new ScrollViewer{MaxHeight=Math.Min(345,Math.Max(200,ActualHeight-260)),Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         pane.Children.Add(Below(viewport,11));
         var box=Card(pane,18,16);box.Width=480;box.VerticalAlignment=VerticalAlignment.Center;box.HorizontalAlignment=HorizontalAlignment.Center;box.BorderBrush=B("#50505E");
-        modal=new Grid{Background=B("#AC080910")};Grid.SetColumnSpan(modal,3);modal.Children.Add(box);shell.Children.Add(modal);
-        modal.MouseLeftButtonDown+=(o,e)=>{if(e.OriginalSource==modal)closeModal();};
-        var last=Keyboard.FocusedElement;
-        closeModal=()=>{shell.Children.Remove(modal);modal=null;closeModal=null;if(last!=null)Keyboard.Focus(last);};
+        ShowOverlay(box);
         List<Button> matches=new List<Button>();List<Command> visible=new List<Command>();int pos=0;
         Action highlight=()=>{for(int j=0;j<matches.Count;j++)matches[j].Background=j==pos?B("#414150"):Brushes.Transparent;if(matches.Count>0)matches[pos].BringIntoView();};
         Action<Command> execute=item=>{closeModal();Safe(item.Run);};
@@ -107,6 +114,7 @@ partial class Main {
             foreach(var item in visible){
                 var capture=item;
                 var b=Btn(item.Name,()=>execute(capture),item.Icon,false,true);
+                if(item.FlagCode!=null)b.Content=Pair(Flag(item.FlagCode),T(item.Name),12,true);
                 b.HorizontalContentAlignment=HorizontalAlignment.Left;b.Padding=Pad(11,10);
                 matches.Add(b);list.Children.Add(b);
             }
@@ -135,6 +143,7 @@ partial class Main {
             new Command("Найти лучший обход","scan",()=>StartTask("scan")),
             new Command("Обновить Zapret","Обновления",()=>UpdateNow(false))};
         if(proxyOn==true)actions.Add(new Command("Отключить ручной прокси Windows","warning",DisableWindowsProxy));
+        if(vpnWork==null)actions.Add(new Command(VpnOn?"Отключить VPN":"Подключить VPN","VPN",()=>{Navigate(VpnTab);PowerVpn();}));
         if(Running)foreach(int n in Durations){int duration=n;actions.Add(new Command("Пауза на "+n+" мин","pause",()=>PauseFor(duration)));}
         for(int i=0;i<Pages.Length;i++){int j=i;actions.Add(new Command(Pages[j],Pages[j],()=>Navigate(j)));}
         foreach(var item in prefs.Profiles){var preset=item;actions.Add(new Command("Профиль · "+item.Name,"Профили",()=>LoadPreset(preset)));}

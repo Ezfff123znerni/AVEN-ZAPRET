@@ -1,6 +1,6 @@
-# AVEN ZAPRET 1.6.3 для Windows x64
+# AVEN ZAPRET 1.8.0 для Windows x64
 
-[Скачать AVEN-ZAPRET.exe](https://github.com/Ezfff123znerni/AVEN-ZAPRET/releases/download/v1.6.3/AVEN-ZAPRET.exe) · [Все файлы релиза](https://github.com/Ezfff123znerni/AVEN-ZAPRET/releases/tag/v1.6.3)
+[Скачать AVEN-ZAPRET.exe](https://github.com/Ezfff123znerni/AVEN-ZAPRET/releases/download/v1.8.0/AVEN-ZAPRET.exe) · [Все файлы релиза](https://github.com/Ezfff123znerni/AVEN-ZAPRET/releases/tag/v1.8.0)
 
 Для установки достаточно одного EXE. Архивы Source code предназначены для разработки.
 
@@ -14,16 +14,16 @@
 Get-FileHash -LiteralPath '.\AVEN-ZAPRET.exe' -Algorithm SHA256
 ```
 
-SHA-256 файла из релиза 1.6.3
+SHA-256 файла из релиза 1.8.0
 
 ```text
-F25CB0AA18370F55999B62CD3CAA16AE3EA00EDC41A971F8302C99253B115DA3
+70416DF2FCFD16E1FA3731F32FD5632F7DA2F58817DB0531964577A76BCADC0B
 ```
 
 Если значения расходятся, не запускай файл. Контрольная сумма позволяет проверить совпадение файлов, но сама по себе не подтверждает их безопасность.
 
 ## Как обновить интерфейс
 
-Заверши работу AVEN через меню значка в трее и запусти новый EXE. Подтверди обновление Windows. Для сохранения настроек используй ту же учётную запись. В приложении кнопка «Обновить» относится к сборке Flowseal.
+Заверши работу AVEN через меню значка в трее и запусти новый EXE. Подтверди обновление Windows. Для сохранения настроек используй ту же учётную запись. Работающая служба Zapret перезапустится. В версии 1.8.0 кнопка «Обновить» проверяет и сборку Flowseal, и обновления самого AVEN.
 
 [На главную](../README.md) · [Руководство](GUIDE.md) · [Сборка из исходников](BUILD.md)

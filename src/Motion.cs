@@ -151,6 +151,7 @@ partial class Main {
             else{AnimatePet(mascot,p,dt);AnimatePet(previewPet,p,dt);}
         }
         if(!mini&&page==0&&orbit!=null)orbit.Next(dt,mascot.Green,Scanning);
+        if(!mini&&page==VpnTab&&orbit!=null)orbit.Next(dt,VpnOn?1:0,vpnWork!=null);
     }
     void ShowStateIcon(){
         if(mascot==null||lastIcon==Running)return;
