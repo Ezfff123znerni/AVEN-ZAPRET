@@ -41,7 +41,12 @@ partial class Flame:FrameworkElement {
     static readonly Geometry Smile=Art.Shape("M-20 0 C-13 17 13 17 20 0");
     static readonly Geometry Cat=Art.Shape("M-24 0 C-22 13 -7 14 0 1 C7 14 22 13 24 0");
     static readonly Color Ink=Art.Rgb(0x191725);
-    public double Time,GazeX,GazeY,Happy,Pet,Lean,Hop,Blink,Green;
+    public double Time,GazeX,GazeY,Happy,Pet,Lean,Hop,Blink;
+    double green;
+    public double Green {
+        get{return green;}
+        set{if(green!=value){green=value;UpdateCoat();}}
+    }
     double rub,held,prevX,prevY,clock,blinkAt=3.1,joyUntil;
     bool last,inside;
     public void Step(double dt,bool on,bool hover,double x,double y){
@@ -81,17 +86,18 @@ partial class Flame:FrameworkElement {
         }
         dc.Pop();dc.Pop();
     }
-    LinearGradientBrush fill;
-    Color topColor,midColor,bottomColor;
+    // The sidebar wordmark and mascot share this brush throughout the transition.
+    readonly LinearGradientBrush fill=new LinearGradientBrush{StartPoint=new Point(.18,0),EndPoint=new Point(.82,1)};
+    public Brush CoatBrush{get{return fill;}}
+    public Flame(){
+        for(int i=0;i<3;i++)fill.GradientStops.Add(new GradientStop(Coat(i),i*.5));
+    }
     void UpdateCoat(){
-        Color top=Coat(0),mid=Coat(1),bottom=Coat(2);
-        if(fill!=null&&topColor==top&&midColor==mid&&bottomColor==bottom)return;
-        topColor=top;midColor=mid;bottomColor=bottom;
-        fill=new LinearGradientBrush{StartPoint=new Point(.18,0),EndPoint=new Point(.82,1)};
-        fill.GradientStops.Add(new GradientStop(top,0));
-        fill.GradientStops.Add(new GradientStop(mid,.5));
-        fill.GradientStops.Add(new GradientStop(bottom,1));
-        fill.Freeze();
+        for(int i=0;i<3;i++){
+            var stop=fill.GradientStops[i];
+            var color=Coat(i);
+            if(stop.Color!=color)stop.Color=color;
+        }
     }
     public void Paint(DrawingContext dc,double width,double height,bool icon=false,bool sticker=false){
         double t=Time,pet=Pet,h=Happy,smile=Art.Clamp(h+pet),l=Lean;
@@ -117,7 +123,6 @@ partial class Flame:FrameworkElement {
         dc.PushTransform(new RotateTransform(icon?0:8*l+8.8*swing+1.25*Math.Sin(t*1.35)));
         dc.PushTransform(new ScaleTransform(d*(1+squash),d*(1-squash)));
         dc.PushTransform(new TranslateTransform(-128,-128));
-        UpdateCoat();
         dc.DrawGeometry(fill,null,Silhouette);
         double gx=GazeX*(1-rest),gy=GazeY*(1-rest)+rest*.38-stretch*.26;
         double fx=icon?157:146+19*gx,fy=(icon?155:149+14*gy)-11*smile;

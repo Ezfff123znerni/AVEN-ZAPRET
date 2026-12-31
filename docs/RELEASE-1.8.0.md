@@ -16,7 +16,7 @@
 
 Windows x64 · .NET Framework 4.8 · При установке нужны права администратора. У EXE нет цифровой подписи.
 
-[Проверить SHA-256](https://github.com/Ezfff123znerni/AVEN-ZAPRET/blob/v1.8.0/docs/DOWNLOAD.md) · [Компоненты и лицензии](https://github.com/Ezfff123znerni/AVEN-ZAPRET/blob/v1.8.0/THIRD-PARTY.md) · [Discord](https://discord.gg/grNbCaGdxJ)
+[Проверить SHA-256](https://github.com/Ezfff123znerni/AVEN-ZAPRET/blob/main/docs/DOWNLOAD.md) · [Компоненты и лицензии](https://github.com/Ezfff123znerni/AVEN-ZAPRET/blob/v1.8.0/THIRD-PARTY.md) · [Discord](https://discord.gg/grNbCaGdxJ)
 
 **AVEN ZAPRET** основан на проекте [Flowseal](https://github.com/Flowseal/zapret-discord-youtube).
 

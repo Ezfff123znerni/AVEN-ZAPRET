@@ -134,21 +134,21 @@ partial class Main:Window {
     static ImageSource Logo(bool on=false){
         using(var m=new MemoryStream(Data.Resource(on?"active.ico":"app.ico"))){var icon=new IconBitmapDecoder(m,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);return icon.Frames.OrderByDescending(x=>x.Width).First();}
     }
-    static FrameworkElement Wordmark(){
+    static FrameworkElement Wordmark(Brush aven){
         // Draw both halves on the same baseline, without depending on installed font weights.
         var face=new Canvas{Width=164.5,Height=16,Background=Brushes.Transparent};
-        Action<string,string> letters=(path,tone)=>face.Children.Add(new System.Windows.Shapes.Path{
-            Data=Geometry.Parse(path),Fill=B(tone),IsHitTestVisible=false});
+        Action<string,Brush> letters=(path,tone)=>face.Children.Add(new System.Windows.Shapes.Path{
+            Data=Geometry.Parse(path),Fill=tone,IsHitTestVisible=false});
         letters("M0 16 L6.3 0 H11 L17.3 16 H12.6 L11.6 13 H5.4 L4.3 16 Z M6.6 9.6 H10.4 L8.5 4.4 Z "+
             "M14.4 0 H19.2 L23 11.1 L26.9 0 H31.5 L25.2 16 H20.7 Z "+
             "M33 0 H45.6 V3.6 H37.3 V6.3 H44.7 V9.6 H37.3 V12.4 H45.7 V16 H33 Z "+
-            "M48 16 V0 H52 L58.7 8.9 V0 H63 V16 H59.2 L52.3 6.9 V16 Z",Accent);
+            "M48 16 V0 H52 L58.7 8.9 V0 H63 V16 H59.2 L52.3 6.9 V16 Z",aven);
         letters("M71 0 H85 V3.2 L76.8 12.3 H85 V16 H70.8 V12.8 L79 3.7 H71 Z "+
             "M86 16 L92.3 0 H97 L103.3 16 H98.6 L97.6 13 H91.4 L90.3 16 Z M92.6 9.6 H96.4 L94.5 4.4 Z "+
             "M105 16 V0 H112 Q118.5 0 118.5 5.7 Q118.5 11.6 111.8 11.6 H109.4 V16 Z M109.4 3.6 V8 H111.9 Q114.2 8 114.2 5.8 Q114.2 3.6 111.9 3.6 Z "+
-            "M120.5 16 V0 H127.9 Q134 0 134 5.4 Q134 9 130.7 10.4 L134.8 16 H129.7 L126.2 11 H124.8 V16 Z M124.8 3.6 V7.5 H127.7 Q129.7 7.5 129.7 5.5 Q129.7 3.6 127.7 3.6 Z",Fg);
+            "M120.5 16 V0 H127.9 Q134 0 134 5.4 Q134 9 130.7 10.4 L134.8 16 H129.7 L126.2 11 H124.8 V16 Z M124.8 3.6 V7.5 H127.7 Q129.7 7.5 129.7 5.5 Q129.7 3.6 127.7 3.6 Z",B(Fg));
         letters("M136.5 0 H149 V3.6 H140.8 V6.3 H148 V9.6 H140.8 V12.4 H149 V16 H136.5 Z "+
-            "M150.5 0 H164.5 V3.9 H159.7 V16 H155.3 V3.9 H150.5 Z",Fg);
+            "M150.5 0 H164.5 V3.9 H159.7 V16 H155.3 V3.9 H150.5 Z",B(Fg));
         var mark=new Viewbox{Child=face,Width=153,Height=18,HorizontalAlignment=HorizontalAlignment.Center};
         System.Windows.Automation.AutomationProperties.SetName(mark,Data.Product);
         return mark;
@@ -163,7 +163,7 @@ partial class Main:Window {
         WindowChrome.SetWindowChrome(this,new WindowChrome{CaptionHeight=0,ResizeBorderThickness=new Thickness(6),GlassFrameThickness=new Thickness(1),CornerRadius=new CornerRadius(14),UseAeroCaptionButtons=false});
         var left=new DockPanel{Background=B("#101118"),LastChildFill=true};
         mascot=new Flame{Width=146,Height=113,HorizontalAlignment=HorizontalAlignment.Center,Cursor=Cursors.Hand};LinkPet(mascot);
-        var word=Wordmark();
+        var word=Wordmark(mascot.CoatBrush);
         var brand=Stack(mascot,Below(word,6));brand.Margin=new Thickness(0,10,0,19);DockPanel.SetDock(brand,Dock.Top);
         word.MouseLeftButtonDown+=(o,e)=>DragMove();left.Children.Add(brand);
         var bot=Stack();bot.Margin=new Thickness(13,0,13,22);DockPanel.SetDock(bot,Dock.Bottom);left.Children.Add(bot);

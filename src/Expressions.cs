@@ -4,7 +4,12 @@ using System.Windows.Media;
 
 namespace Aven {
 partial class Flame {
-    public int Hat=0,Hue=0;
+    public int Hat=0;
+    int hue;
+    public int Hue {
+        get{return hue;}
+        set{if(hue!=value){hue=value;UpdateCoat();}}
+    }
     public bool Searching, Snooze, Worried;
     public double StillFor,Rest;
     double sleepPhase,wakePulse;
