@@ -98,6 +98,7 @@ partial class Main:Window {
         using(var m=new MemoryStream(Data.Resource("active.ico")))enabledIcon=new System.Drawing.Icon(m,32,32);
         tray=new Forms.NotifyIcon{Icon=Running?enabledIcon:graphic,Text=Data.Product,ContextMenuStrip=menu,Visible=true};
         Motion();WatchProxy();
+        StartShortcuts();
         tray.MouseClick+=(o,e)=>{if(e.Button==Forms.MouseButtons.Left)Reveal();};
         tray.BalloonTipClicked+=delegate{if(releaseBalloon){releaseBalloon=false;Safe(()=>{Reveal();Navigate(4);});}};
         Closing+=(o,e)=>{if(!quitting){e.Cancel=true;Hide();}};
@@ -110,6 +111,7 @@ partial class Main:Window {
     }
     public void Reveal(){if(mini)Compact(false);Show();if(WindowState==WindowState.Minimized)WindowState=WindowState.Normal;Activate();Focus();}
     void Shutdown(){
+        if(shortcuts!=null){shortcuts.Dispose();shortcuts=null;}
         quitting=true;if(poll!=null)poll.Stop();SyncFrames();StopWatchingProxy();EndVpn();
         if(enabledIcon!=null)enabledIcon.Dispose();
         if(cancel!=null)cancel.Set();

@@ -151,6 +151,7 @@ partial class Main {
         Popup("Быстрые команды",actions,true);
     }
     void Hotkeys(object sender,KeyEventArgs e){
+        if(recordShortcut!=null){CaptureShortcut(e);return;}
         if(e.Key==Key.Escape){
             if(closeModal!=null){closeModal();e.Handled=true;}
             else if(mini){Compact(false);e.Handled=true;}

@@ -1,6 +1,6 @@
-# AVEN ZAPRET 1.8.0 для Windows x64
+# AVEN ZAPRET 1.8.1 для Windows x64
 
-[Скачать AVEN-ZAPRET.exe](https://github.com/Ezfff123znerni/AVEN-ZAPRET/releases/download/v1.8.0/AVEN-ZAPRET.exe) · [Все файлы релиза](https://github.com/Ezfff123znerni/AVEN-ZAPRET/releases/tag/v1.8.0)
+[Скачать AVEN-ZAPRET.exe](https://github.com/Ezfff123znerni/AVEN-ZAPRET/releases/download/v1.8.1/AVEN-ZAPRET.exe) · [Все файлы релиза](https://github.com/Ezfff123znerni/AVEN-ZAPRET/releases/tag/v1.8.1)
 
 Для установки достаточно одного EXE. Архивы Source code предназначены для разработки.
 
@@ -14,7 +14,13 @@
 Get-FileHash -LiteralPath '.\AVEN-ZAPRET.exe' -Algorithm SHA256
 ```
 
-SHA-256 файла из релиза 1.8.0
+SHA-256 файла из релиза 1.8.1
+
+```text
+9A915704008EB50AD43F30173CB33CBF05767959F07F57B71575931B731E5823
+```
+
+SHA-256 предыдущего выпуска 1.8.0
 
 ```text
 CAD92C545A6C2F0CA8561E7D50A634D0D1D3FEBFDCD5ECF661F327E84146955B

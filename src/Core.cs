@@ -16,7 +16,7 @@ using Microsoft.Win32;
 [assembly: AssemblyTitle("AVEN ZAPRET")]
 [assembly: AssemblyDescription("AVEN ZAPRET — управление подключением")]
 [assembly: AssemblyProduct("AVEN ZAPRET")]
-[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyVersion("1.8.1.0")]
 namespace Aven {
 public class Options {
     public const int MaxApps=256;

@@ -18,8 +18,63 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Automation;
+using System.Windows.Input;
 namespace Aven {
 partial class Main {
+    [DllImport("user32.dll")]
+    static extern IntPtr SendMessage(IntPtr hwnd,int message,IntPtr id,IntPtr data);
+
+    public void TestShortcuts(){
+        Data.Check(sim,"Use isolated preferences");
+        var saved=Data.Json(prefs);
+        var toggle=ShortcutAction.ToggleZapret;
+        var tunnel=ShortcutAction.ToggleVpn;
+        int two=ShortcutKey.Encode(ModifierKeys.Control,Key.F21);
+        int three=ShortcutKey.Encode(ModifierKeys.Alt|ModifierKeys.Shift,Key.F22);
+        Data.Check(ShortcutKey.Error(two)==null&&ShortcutKey.Error(three)==null,"2 or 3 keys");
+        Data.Check(ShortcutKey.Error(ShortcutKey.Encode(ModifierKeys.None,Key.V))!=null&&
+            ShortcutKey.Error(ShortcutKey.Encode(ModifierKeys.Control,Key.K))!=null&&
+            ShortcutKey.Error(ShortcutKey.Encode(ModifierKeys.Control|ModifierKeys.Shift|ModifierKeys.Alt,Key.V))!=null,"reserved or invalid");
+        int calls=0;
+        try{
+            prefs.Shortcuts.Clear();
+            using(shortcuts=new GlobalShortcuts(prefs,(action,code)=>{if(action==toggle&&code==two)calls++;})){
+                Data.Check(shortcuts.Assign(toggle,two)==null,"register global shortcut");
+                Data.Check(shortcuts.Assign(tunnel,two)!=null,"reject duplicate");
+                using(var other=new GlobalShortcuts(new Preferences(),(action,code)=>{})){
+                    Data.Check(other.Assign(tunnel,three)==null,"second registration");
+                    Data.Check(shortcuts.Assign(toggle,three)!=null&&shortcuts.Active(toggle)&&shortcuts.Saved(toggle)==two,"retain previous binding");
+                }
+                var source=(System.Windows.Interop.HwndSource)typeof(GlobalShortcuts).GetField("source",
+                    System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(shortcuts);
+                SendMessage(source.Handle,0x0312,new IntPtr(1),new IntPtr(two));
+                Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.Background,new Action(()=>{}));
+                Data.Check(calls==1,"dispatch on a hidden window");
+                Data.Check(shortcuts.Assign(tunnel,three)==null,"release on dispose");
+                Data.Check(shortcuts.Assign(toggle,ShortcutKey.Encode(ModifierKeys.Control,Key.F20))==null,"replace binding");
+            }
+            prefs=Preferences.Load(c);
+            using(shortcuts=new GlobalShortcuts(prefs,(action,code)=>{})){
+                shortcuts.Restore();
+                Data.Check(shortcuts.Active(toggle)&&shortcuts.Active(tunnel),"restore both after restart");
+                Data.Check(shortcuts.Assign(toggle,0)==null&&!shortcuts.Active(toggle),"remove shortcut");
+                Data.Check(!Preferences.Load(c).Shortcuts.ContainsKey(toggle.ToString()),"persist removal");
+                Navigate(5);CaptureVpn("shortcuts");
+                var assign=TestControls<Button>(body).First(b=>AutomationProperties.GetName(b).StartsWith(ShortcutKey.Title(toggle)));
+                assign.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                recordShortcut(three);confirmShortcut();
+                Data.Check(modal!=null,"duplicate remains in editor");
+                recordShortcut(ShortcutKey.Encode(ModifierKeys.Control|ModifierKeys.Shift,Key.Z));
+                CaptureVpn("shortcut-editor",895,625);
+                recordShortcut(two);confirmShortcut();
+                Data.Check(modal==null&&shortcuts.Saved(toggle)==two,"save from editor");
+                shortcutDetails=true;Navigate(5);CaptureVpn("shortcuts-expanded",1110,1120);
+            }
+        }finally{
+            shortcuts=null;prefs=Data.Parse<Preferences>(saved);prefs.Save();
+        }
+        Console.WriteLine("Global shortcuts: hidden window dispatch, collisions, rebinding, saving, restart and removal OK");
+    }
     internal sealed class SampleProxy:IVpnProxy {
         public bool Locked; public int Values=9,Writes;
         public string Address="old.invalid:8080";
@@ -1170,6 +1225,7 @@ class Tests{
             }
             File.WriteAllBytes("stickers.zip",bytes);
             Console.WriteLine("Stickers PNG + APNG 320x320 OK");
+            new Aven.Main(true).TestShortcuts();
             new Aven.Main(true).TestExclusions();
             new Aven.Main(true).TestVpn();
             return 0;

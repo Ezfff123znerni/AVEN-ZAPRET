@@ -196,6 +196,7 @@ partial class Main {
         Add(Card(Stack(Row("Запускать AVEN ZAPRET свёрнутым","Показывать значок в трее при входе в Windows.",Switch(c.Tray,v=>{Startup(v);c.Tray=v;Save();Notify(v?"Автозапуск включён.":"Автозапуск приложения отключён.");})),
             Rule(),Row("Автообновление","Загружать новые стабильные версии Flowseal.",Switch(c.AutoUpdate,SetAuto)),
             Rule(),Row("Запуск ядра","Выберите способ включения Zapret на главной.",Btn(c.Boot==1?"Без проверки":c.Boot==2?"Автоподбор":"Вручную",()=>Navigate(0),"arrow")))),18);
+        ShortcutSettings();
         Section("Управление");
         Add(Card(Stack(Row("Тихий режим","Убрать всплывающие сообщения в трее, кроме ошибок.",Switch(prefs.Quiet,v=>{prefs.Quiet=v;prefs.Save();})),Rule(),
             Row("Быстрые команды","Ctrl + K   ·   поиск команд, профилей и стратегий",Btn("Открыть",Commands,"command")),Rule(),

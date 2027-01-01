@@ -52,6 +52,7 @@ public class SavedPreset {
     }
 }
 public class Preferences {
+    public Dictionary<string,int> Shortcuts=new Dictionary<string,int>();
     public List<SavedPreset> Profiles=new List<SavedPreset>();
     public List<string> Stars=new List<string>();
     public SavedPreset Undo;
@@ -65,6 +66,7 @@ public class Preferences {
         if(File.Exists(FilePath))try{
             var p=Data.Parse<Preferences>(Data.Read(FilePath));
             if(p==null||p.Profiles==null||p.Stars==null||p.Profiles.Any(x=>x==null||x.Settings==null||x.Settings.Apps==null))throw new Exception();
+            if(p.Shortcuts==null)p.Shortcuts=new Dictionary<string,int>();
             p.Interval=new[]{0,30,60,180,300}.Contains(p.Interval)?p.Interval:60;
             p.Hue=Math.Max(0,Math.Min(3,p.Hue));p.Hat=Math.Max(0,Math.Min(5,p.Hat));
             if(string.IsNullOrWhiteSpace(p.PetName)||p.PetName.Length>16)p.PetName="Искра";
